@@ -17,11 +17,18 @@ export type OnboardResult =
   // `left`: lo que no se pudo deshacer y sigue creado (vacío si no quedó nada).
   | { status: 'failed'; message: string; left: string[] }
 
+export type DeployInfo = { repo: string | null; projectId: string | null }
+// Lectura de la entrega por sitio: la hace un módulo solo de servidor (server-deps.ts) y se inyecta acá.
+export type DeployReader = { one(siteId: string): Promise<DeployInfo>; all(): Promise<Map<string, DeployInfo>> }
+
 export type ClientRow = {
   siteId: string
   businessName: string
   email: string | null
   status: 'pendiente' | 'activo' | 'sin_usuario'
+  // Datos de entrega que se muestran al borrar (spec 006). Nunca el enlace de despliegue.
+  repo: string | null
+  projectId: string | null
 }
 
 export function validateInput(input: { email: string; businessName: string }):
@@ -48,7 +55,7 @@ async function safe<T extends { error: { message: string } | null }>(run: () => 
   }
 }
 
-async function allUsers(admin: SupabaseClient) {
+export async function allUsers(admin: SupabaseClient) {
   const users = []
   for (let page = 1; ; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PER_PAGE })
@@ -127,9 +134,10 @@ export async function onboardClient(admin: SupabaseClient, input: OnboardInput, 
   return { status: 'created', siteId, email, businessName }
 }
 
-export async function listClients(admin: SupabaseClient): Promise<ClientRow[]> {
+export async function listClients(admin: SupabaseClient, deploys: DeployReader): Promise<ClientRow[]> {
   const { data: configs, error } = await admin.from('site_config').select('site_id, business_name, created_at').order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
+  const deployBySite = await deploys.all()
   const bySite = new Map<string, { email: string | null; last: string | null | undefined }>()
   for (const u of await allUsers(admin)) {
     const site = u.app_metadata?.site_id
@@ -142,6 +150,8 @@ export async function listClients(admin: SupabaseClient): Promise<ClientRow[]> {
       businessName: c.business_name ?? '',
       email: u?.email ?? null,
       status: !u ? 'sin_usuario' : u.last ? 'activo' : 'pendiente',
+      repo: deployBySite.get(c.site_id)?.repo ?? null,
+      projectId: deployBySite.get(c.site_id)?.projectId ?? null,
     }
   })
 }

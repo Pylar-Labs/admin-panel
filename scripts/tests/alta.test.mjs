@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { onboardClient, listClients, validateInput } from '../../src/lib/clients/onboarding.ts'
+import { makeDeployReader } from './helpers/deploy-reader.mjs'
 import { isAdminUser } from '../../src/lib/auth/roles.ts'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -109,6 +110,7 @@ describe('alta de clientes (spec 005)', () => {
     ctx.runId = randomUUID().slice(0, 8)
     ctx.svc = createClient(SUPABASE_URL, SERVICE_KEY, clientOptions)
     ctx.ok = facade(ctx.svc)
+    ctx.deploys = makeDeployReader(ctx.svc)
     await sweepConfigs()
     await sweepUsers()
   })
@@ -255,7 +257,7 @@ describe('alta de clientes (spec 005)', () => {
     const mail = email('lista')
     const created = await onboardClient(ctx.ok, { email: mail, businessName: name('lista') })
     assert.equal(created.status, 'created')
-    const find = async () => (await listClients(ctx.ok)).find((c) => c.siteId === created.siteId)
+    const find = async () => (await listClients(ctx.ok, ctx.deploys)).find((c) => c.siteId === created.siteId)
     const pending = await find()
     assert.equal(pending.businessName, name('lista'))
     assert.equal(pending.email, mail)
@@ -274,7 +276,7 @@ describe('alta de clientes (spec 005)', () => {
     const { data, error } = await ctx.svc.from('site_config').insert({ site_id: randomUUID(), business_name: name('sin-usuario') }).select('site_id').single()
     assert.ifError(error)
     await makeUser('admin-lista', { app_metadata: { role: 'admin' } })
-    const list = await listClients(ctx.ok)
+    const list = await listClients(ctx.ok, ctx.deploys)
     const row = list.find((c) => c.siteId === data.site_id)
     assert.equal(row.status, 'sin_usuario')
     assert.equal(row.email, null)
