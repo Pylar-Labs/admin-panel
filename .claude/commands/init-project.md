@@ -9,7 +9,7 @@ Vamos a inicializar este proyecto desde la plantilla. Descripción inicial: $ARG
    - Si existen `AGENTS.template.md`, `MEMORY.template.md` o `docs/constitution.template.md`: fusiona su contenido en los archivos ya existentes (conserva lo mío, añade las secciones que falten: Memoria, Límites, Verificación, etc.), muéstrame el resultado y, con mi aprobación, borra los `.template`.
 2. Hazme las preguntas necesarias UNA a UNA (máximo 8) para completar, en este orden:
    a. Nombre, objetivo y usuarios del proyecto.
-   b. Stack, versiones y comandos exactos (ejecutar, tests, lint/build).
+   b. Stack, versiones y comandos exactos (ejecutar, tests, lint/build, formato en modo comprobación). Si el stack es JS/TS y no hay linter/formateador, recomienda `oxlint` + `oxfmt` (oxfmt sigue en beta; si necesita plugins de ESLint o Astro/Svelte, ESLint + Prettier) y espera mi decisión; en otros stacks, el estándar del lenguaje. Si ya hay uno configurado, respétalo y no lo cambies.
    c. Idioma del código y de la interfaz/documentación.
    d. Reglas de dominio y trampas conocidas.
    e. ¿Tiene interfaz web? (si no, quita Chrome DevTools de `.mcp.json`, `opencode.json` y de Verificación).

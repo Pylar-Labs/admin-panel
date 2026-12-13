@@ -43,3 +43,8 @@ next-env.d.ts
 # ajustes personales de Claude Code (no se comparten)
 .claude/settings.json
 .claude/settings.local.json
+.env
+.env.*
+node_modules/
+*.log
+.adopt-backup/

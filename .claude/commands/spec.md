@@ -11,3 +11,5 @@ Tu trabajo:
 1. Hazme preguntas de UNA en UNA para eliminar ambigüedades (casos límite, comportamiento con errores, qué queda fuera). Máximo 5.
 2. Con mis respuestas, crea `specs/NNN-nombre/spec.md` (NNN = siguiente número libre) usando la estructura de `specs/_template/spec.md`: criterios en notación EARS, dudas abiertas como [NECESITA ACLARACIÓN].
 3. Solo el QUÉ y el POR QUÉ. Nada de stack, arquitectura ni nombres de archivos: eso irá en el plan.
+
+Cierre: cuando `spec.md` esté escrito (no durante las preguntas), avisa: «Spec escrita. Haz `/clear` (así `/clarify` revisa con contexto limpio) y sigue con `/clarify specs/NNN-nombre/spec.md`.»
