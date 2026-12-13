@@ -3,9 +3,12 @@
 import { headers } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdmin } from '@/lib/supabase/require-admin'
-import { listClients, onboardClient, type ClientRow, type OnboardInput, type OnboardResult } from '@/lib/clients/onboarding'
+import { makeDeployReader } from '@/lib/clients/server-deps'
+import { deleteClient, type DeleteResult } from '@/lib/clients/delete'
+import { listClients,onboardClient, type ClientRow, type OnboardInput, type OnboardResult } from '@/lib/clients/onboarding'
 
-const FORBIDDEN_FAIL = (message: string): OnboardResult => ({ status: 'failed', message, left: [] })
+const FORBIDDEN_DELETE = (message: string): DeleteResult => ({ status: 'failed', message, left: [] })
+const FORBIDDEN_FAIL =(message: string): OnboardResult => ({ status: 'failed', message, left: [] })
 
 export async function createClientAction(input: OnboardInput): Promise<OnboardResult> {
   const auth = await requireAdmin()
@@ -21,11 +24,20 @@ export async function createClientAction(input: OnboardInput): Promise<OnboardRe
   return onboardClient(createAdminClient(), clean, { redirectTo: `${origin}/aceptar-invitacion` })
 }
 
+export async function deleteClientAction(siteId: string): Promise<DeleteResult> {
+  const auth = await requireAdmin()
+  if (!auth.ok) return FORBIDDEN_DELETE(auth.message)
+  // Solo el id del sitio elegido; lo demás lo decide el servidor.
+  const admin = createAdminClient()
+  return deleteClient(admin, String(siteId ?? ''), makeDeployReader(admin))
+}
+
 export async function listClientsAction(): Promise<{ ok: true; clients: ClientRow[] } | { ok: false; message: string }> {
   const auth = await requireAdmin()
   if (!auth.ok) return auth
   try {
-    return { ok: true, clients: await listClients(createAdminClient()) }
+    const admin = createAdminClient()
+    return { ok: true, clients: await listClients(admin, makeDeployReader(admin)) }
   } catch {
     return { ok: false, message: 'No se pudo cargar la lista de clientes. Intentá de nuevo.' }
   }

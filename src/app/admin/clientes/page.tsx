@@ -1,17 +1,19 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useUser } from '@/hooks/useUser'
 import { useActiveSite } from '@/hooks/useActiveSite'
-import { createClientAction, listClientsAction } from './actions'
+import { createClientAction, deleteClientAction, listClientsAction } from './actions'
+import { confirmationMatches, expectedConfirmation } from '@/lib/clients/confirm-name'
 import type { ClientRow } from '@/lib/clients/onboarding'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 
 const STATUS_LABEL: Record<ClientRow['status'], string> = {
@@ -22,7 +24,7 @@ const STATUS_LABEL: Record<ClientRow['status'], string> = {
 
 export default function ClientesPage() {
   const { isAdmin, loading } = useUser()
-  const { setActive } = useActiveSite()
+  const { active, setActive, clear } = useActiveSite()
   const router = useRouter()
   const [clients, setClients] = useState<ClientRow[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
@@ -33,6 +35,13 @@ export default function ClientesPage() {
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null)
   const [leftover, setLeftover] = useState<string[]>([])
   const [isPending, startTransition] = useTransition()
+  // Borrado (spec 006): el cliente tal como se veía al abrir el diálogo, lo escrito y el estado del trabajo.
+  const [target, setTarget] = useState<ClientRow | null>(null)
+  const [typed, setTyped] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<{ message: string; left: string[] } | null>(null)
+  const [manualNote, setManualNote] = useState<{ repo: string | null; projectId: string | null } | null>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
 
   function applyList(result: Awaited<ReturnType<typeof listClientsAction>>) {
     if (result.ok) {
@@ -84,6 +93,41 @@ export default function ClientesPage() {
     router.push('/admin/negocio')
   }
 
+  function openDelete(client: ClientRow) {
+    setTarget(client)
+    setTyped('')
+    setDeleteError(null)
+  }
+
+  async function handleDelete() {
+    if (!target || deleting) return
+    const client = target
+    setDeleting(true)
+    setDeleteError(null)
+    let result: Awaited<ReturnType<typeof deleteClientAction>>
+    try {
+      result = await deleteClientAction(client.siteId)
+    } catch {
+      result = { status: 'failed', message: 'No se pudo comprobar cómo terminó el borrado. Recargá la lista y, si el cliente sigue, reintentá.', left: [] }
+    }
+    setDeleting(false)
+    if (result.status === 'deleted') {
+      toast.success(`Cliente «${client.businessName || 'sin nombre'}» eliminado`)
+      // Sale de la lista aunque falle la recarga.
+      setClients((prev) => prev?.filter((c) => c.siteId !== client.siteId) ?? prev)
+      if (active?.siteId === client.siteId) clear()
+      if (result.repo || result.projectId) setManualNote({ repo: result.repo, projectId: result.projectId })
+      setTarget(null)
+    } else if (result.status === 'not_found') {
+      toast.error(result.message)
+      setTarget(null)
+    } else {
+      setTyped('')
+      setDeleteError({ message: result.message, left: result.status === 'failed' ? result.left : [] })
+    }
+    applyList(await listClientsAction())
+  }
+
   if (loading) return null
   if (!isAdmin) {
     return (
@@ -100,6 +144,20 @@ export default function ClientesPage() {
         <h1 className="text-xl font-semibold text-foreground">Clientes</h1>
         <p className="mt-1 text-sm text-muted-foreground">Dá de alta a un cliente nuevo o elegí uno para ver y editar sus datos.</p>
       </div>
+
+      {manualNote && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <p className="min-w-0 break-words">
+            Quedan por borrar a mano:
+            {manualNote.repo && ` repositorio ${manualNote.repo}`}
+            {manualNote.repo && manualNote.projectId && ','}
+            {manualNote.projectId && ` proyecto de despliegue (id) ${manualNote.projectId}`}. Su web publicada sigue en línea.
+          </p>
+          <Button size="sm" variant="outline" onClick={() => setManualNote(null)}>
+            Entendido
+          </Button>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -179,6 +237,9 @@ export default function ClientesPage() {
                     <Button size="sm" variant="outline" onClick={() => choose(c)}>
                       Editar
                     </Button>
+                    <Button size="sm" variant="destructive" onClick={() => openDelete(c)}>
+                      Eliminar
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -186,6 +247,80 @@ export default function ClientesPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={target !== null}
+        // Mientras trabaja no se puede cerrar (ni con Esc ni haciendo clic afuera).
+        onOpenChange={(open) => {
+          if (!open && !deleting) setTarget(null)
+        }}
+      >
+        <DialogContent showCloseButton={!deleting} initialFocus={confirmRef}>
+          {target && (
+            <form
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (confirmationMatches(typed, expectedConfirmation(target.businessName))) void handleDelete()
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>Eliminar cliente</DialogTitle>
+                <DialogDescription render={<div className="space-y-2" />}>
+                  <p>
+                    Vas a eliminar a «{target.businessName || 'sin nombre'}» ({target.email ?? 'sin usuario'}). Se borran su usuario de acceso, sus imágenes y todos sus datos. No se puede deshacer.
+                  </p>
+                  <p>
+                    Esto NO despublica su web ni borra su repositorio ni su proyecto de despliegue, y los datos ya publicados siguen en el repositorio. Si borrás el cliente con la web en línea, sus imágenes pueden dejar de verse.
+                  </p>
+                  {(target.repo || target.projectId) && (
+                    <p className="break-words">
+                      {target.repo && <>Repositorio: {target.repo}</>}
+                      {target.repo && target.projectId && ' · '}
+                      {target.projectId && <>Proyecto de despliegue (id): {target.projectId}</>}. Tendrás que borrarlos a mano.
+                    </p>
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-delete">Para confirmar, escribí «{expectedConfirmation(target.businessName)}»</Label>
+                <Input
+                  id="confirm-delete"
+                  ref={confirmRef}
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  autoComplete="off"
+                  disabled={deleting}
+                />
+              </div>
+              {deleteError && (
+                <div role="alert" className="text-sm text-destructive">
+                  <p>{deleteError.message}</p>
+                  {deleteError.left.length > 0 && (
+                    <>
+                      <p className="mt-1">Quedó sin borrar:</p>
+                      <ul className="list-disc pl-5">
+                        {deleteError.left.map((l) => (
+                          <li key={l}>{l}</li>
+                        ))}
+                      </ul>
+                      <p className="mt-1">Podés volver a confirmar para reintentar.</p>
+                    </>
+                  )}
+                </div>
+              )}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={deleting} onClick={() => setTarget(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" variant="destructive" disabled={deleting || !confirmationMatches(typed, expectedConfirmation(target.businessName))}>
+                  {deleting ? 'Eliminando…' : 'Eliminar cliente'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
