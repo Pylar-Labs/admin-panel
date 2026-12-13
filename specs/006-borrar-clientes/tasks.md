@@ -39,4 +39,4 @@
 ## Fase 7 — Cierre
 - [x] T18 — Verificación final contra los criterios de finalización de la spec: cada RF con su prueba, qué se verificó y qué no (p. ej. un fallo real a medias desde la interfaz, el límite de tiempo real en el hosting, un cliente con la sesión abierta durante el borrado).
 - [x] T19 — Actualizar `MEMORY.md` (estado de la 006, decisión del identificador del proyecto, clientes de prueba conservados) y `AGENTS.md` (regla de borrado: orden usuario → archivos → fila, no despublica ni borra repositorio ni proyecto, los administradores no se borran; y los dos archivos de prueba nuevos). Verifica: `MEMORY.md` bajo ~50 líneas y sin datos sensibles.
-- [ ] T20 🛑 — Ejecutar `/verify` y, si todo está en verde, commit en local en `spec/006-borrar-clientes`; después te pregunto antes de subir la rama, abrir el PR o mergear (solo con tu orden explícita y con la vista previa en `CLEAN`).
+- [x] T20 🛑 — Ejecutar `/verify` y, si todo está en verde, commit en local en `spec/006-borrar-clientes`; después te pregunto antes de subir la rama, abrir el PR o mergear (solo con tu orden explícita y con la vista previa en `CLEAN`).
