@@ -171,9 +171,18 @@ describe('alta de clientes (spec 005)', () => {
     assert.equal(rl.status, 'created', JSON.stringify(rl))
     assert.equal((await configsNamed(nl))[0].template, 'landing')
     const nb = name('tpl-bad')
-    const rb = await onboardClient(ctx.ok, { email: email('tpl-bad'), businessName: nb, template: 'restaurante' })
+    const rb = await onboardClient(ctx.ok, { email: email('tpl-bad'), businessName: nb, template: 'otro' })
     assert.equal(rb.status, 'invalid')
     await nothingLeft(email('tpl-bad'), nb)
+  })
+
+  test('S12: un restaurante guarda su plan (Catálogo por defecto); en otro template no se guarda plan', async () => {
+    for (const [tag, input, plan] of [['r-def', { template: 'restaurante' }, 'catalogo'], ['r-neg', { template: 'restaurante', plan: 'negocio' }, 'negocio'], ['r-land', { template: 'landing', plan: 'negocio' }, null]]) {
+      const n = name(tag)
+      const r = await onboardClient(ctx.ok, { email: email(tag), businessName: n, ...input })
+      assert.equal(r.status, 'created', JSON.stringify(r))
+      assert.equal((await configsNamed(n))[0].plan, plan)
+    }
   })
 
   test('RF-3, RF-4: el alta deja configuración solo con el nombre y un usuario con el sitio en app_metadata', async () => {

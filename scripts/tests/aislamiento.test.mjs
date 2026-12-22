@@ -36,10 +36,11 @@ const EXPECTED_COLUMNS = {
     // spec 001
     'language', 'about_title', 'about_body', 'about_stats', 'about_highlights', 'hero_cta_primary_label', 'hero_cta_primary_href', 'hero_cta_secondary_label', 'hero_cta_secondary_href', 'currency', 'show_prices', 'group_by_category', 'product_cta_label', 'section_titles',
     // panel-multi-template
-    'template', 'profession', 'cv_url', 'hero_image_alt', 'about_education', 'about_experience', 'calcom_url', 'pages'],
+    'template', 'profession', 'cv_url', 'hero_image_alt', 'about_education', 'about_experience', 'calcom_url', 'pages',
+    'plan', 'about_image_url', 'about_image_alt', 'menu_button_mode', 'directions_url', 'extra_page'],
   gallery: ['id', 'site_id', 'image_url', 'caption', 'order', 'active'],
   services: ['id', 'site_id', 'title', 'description', 'icon', 'order', 'active'],
-  products: ['id', 'site_id', 'name', 'description', 'price', 'price_visible', 'category', 'image_url', 'whatsapp_message', 'order', 'active', 'slug', 'link'],
+  products: ['id', 'site_id', 'name', 'description', 'price', 'price_visible', 'category', 'image_url', 'whatsapp_message', 'order', 'active', 'slug', 'link', 'image_alt', 'featured'],
   testimonials: ['id', 'site_id', 'author_name', 'text', 'rating', 'order', 'active', 'role'],
 }
 const FIVE_TABLES = Object.keys(EXPECTED_COLUMNS)
@@ -374,9 +375,10 @@ describe('aislamiento multicliente (spec 004)', () => {
 
   const NEW_FIELDS = {
     site_config: { language: 'en', about_title: 'Quiénes somos', about_body: 'Texto', about_stats: [{ value: '+14', label: 'años' }], about_highlights: ['Uno'], hero_cta_primary_label: 'Contactanos', hero_cta_primary_href: '#contacto', hero_cta_secondary_label: 'Ver', hero_cta_secondary_href: '#servicios', currency: 'USD', show_prices: false, group_by_category: true, product_cta_label: 'Consultar', section_titles: { services: { title: 'Lo que hacemos' } },
-      hero_image_alt: 'Retrato', about_education: [{ title: 'Licenciatura' }], about_experience: [{ title: 'Consultorio' }], calcom_url: 'https://cal.com/demo/consulta', pages: { services: true } },
+      hero_image_alt: 'Retrato', about_education: [{ title: 'Licenciatura' }], about_experience: [{ title: 'Consultorio' }], calcom_url: 'https://cal.com/demo/consulta', pages: { services: true },
+      about_image_url: 'https://example.com/n.png', about_image_alt: 'Cocina', menu_button_mode: 'pedir', directions_url: 'https://maps.example/d', extra_page: { slug: 'historia' } },
     testimonials: { role: 'Cliente' },
-    products: { slug: 'campo-nuevo' },
+    products: { slug: 'campo-nuevo', image_alt: 'Plato', featured: true },
   }
 
   for (const [table, fields] of Object.entries(NEW_FIELDS)) {

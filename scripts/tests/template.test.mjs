@@ -1,6 +1,6 @@
 // Prueba S1 (panel-multi-template): el cliente no puede cambiar el `template` de su sitio; la agencia (clave de servidor) sí.
 // Corre contra PylarLabs (variables de entorno del panel), con prefijo `zz-template-`, y limpia lo suyo.
-// Requiere la migración 20261218010000 aplicada. Uso: npm run test:db
+// Requiere las migraciones 20261218010000 y 20261222020000 aplicadas. Uso: npm run test:db
 import { describe, test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -63,6 +63,16 @@ describe('template por sitio (S1)', () => {
     const { data, error } = await ctx.client.from('site_config').update({ template: 'landing' }).eq('site_id', ctx.site).select('template')
     assert.ifError(error)
     assert.equal(data.length, 1)
+  })
+
+  test('S12: el cliente no puede cambiar su plan; la agencia sí, y solo valores permitidos', async () => {
+    const plan = async () => (await ctx.svc.from('site_config').select('plan').eq('site_id', ctx.site).single()).data.plan
+    const { error } = await ctx.client.from('site_config').update({ plan: 'negocio' }).eq('site_id', ctx.site)
+    assert.equal(error?.code, '42501', `esperaba el rechazo del trigger: ${error?.message}`)
+    assert.equal(await plan(), null)
+    assert.ifError((await ctx.svc.from('site_config').update({ plan: 'negocio' }).eq('site_id', ctx.site)).error)
+    assert.equal(await plan(), 'negocio')
+    assert.ok((await ctx.svc.from('site_config').update({ plan: 'otro' }).eq('site_id', ctx.site)).error)
   })
 
   test('la agencia (clave de servidor) sí fija el template, y solo valores permitidos', async () => {
