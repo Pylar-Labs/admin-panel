@@ -36,6 +36,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [uploads, setUploads] = useState(0)
   const [isPending, startTransition] = useTransition()
   const galleryInputRef = useRef<HTMLInputElement>(null)
 
@@ -127,7 +128,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           <CardHeader><CardTitle className="text-base">Logo</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             <NotPublishedNotice />
-            <ImageUpload bucket="images" path={`${siteId}/logo`} currentUrl={logoUrl} onUpload={(url) => setLogoUrl(url || null)} label="Subir logo" />
+            <ImageUpload bucket="images" path={`${siteId}/logo`} currentUrl={logoUrl} onUpload={(url) => setLogoUrl(url || null)} label="Subir logo" onBusy={setUploads} />
           </CardContent>
         </Card>
         )}
@@ -136,7 +137,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : 'Imagen principal (hero)'}</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {!onlyMain && <NotPublishedNotice />}
-            <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label={professional ? 'Subir foto' : 'Subir imagen principal'} />
+            <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label={professional ? 'Subir foto' : 'Subir imagen principal'} onBusy={setUploads} />
             {professional && (
               <div className="space-y-2 pt-2">
                 <Label htmlFor="hero_alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
@@ -147,7 +148,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           </CardContent>
         </Card>
 
-        <SaveButton isPending={isPending} saved={saved} />
+        <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} />
       </form>
 
       {!onlyMain && (

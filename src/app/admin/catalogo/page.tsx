@@ -45,6 +45,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [editing, setEditing] = useState<Product | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saved, setSaved] = useState(false)
+  const [uploads, setUploads] = useState(0)
   const [isPending, startTransition] = useTransition()
   const [catalog, setCatalog] = useState(() => ({
     currency: config?.currency ?? 'ARS',
@@ -251,6 +252,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 currentUrl={form.image_url || null}
                 onUpload={(url) => setForm((f) => ({ ...f, image_url: url }))}
                 label="Subir foto"
+                onBusy={setUploads}
               />
             </div>
             <div className="space-y-2">
@@ -285,7 +287,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
-              <SaveButton isPending={isPending} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
+              <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
             </DialogFooter>
           </form>
         </DialogContent>

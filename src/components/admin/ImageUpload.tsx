@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { Loader2, Upload, X } from 'lucide-react'
@@ -14,13 +14,27 @@ interface ImageUploadProps {
   currentUrl: string | null
   label: string
   onUpload: (url: string) => void
+  onBusy: Dispatch<SetStateAction<number>> // cuenta las subidas en curso, para no guardar sin la foto
 }
 
-export function ImageUpload({ bucket, path, currentUrl, label, onUpload }: ImageUploadProps) {
+export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy }: ImageUploadProps) {
   // Muestra siempre lo que le pasa el padre: una imagen guardada que llega después de montarse también se ve.
   const [uploading, setUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const mounted = useRef(true)
+
+  // Si el formulario se cerró (diálogo, sección o sitio), su subida ya no se aplica a ningún otro.
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  useEffect(() => {
+    if (!uploading) return
+    onBusy((n) => n + 1)
+    return () => onBusy((n) => n - 1)
+  }, [uploading, onBusy])
 
   async function uploadFile(file: File) {
     if (!file.type.startsWith('image/')) {
@@ -36,7 +50,7 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload }: Image
       if (error) throw error
 
       const { data } = supabase.storage.from(bucket).getPublicUrl(target)
-      onUpload(data.publicUrl)
+      if (mounted.current) onUpload(data.publicUrl)
     } catch (e) {
       toast.error(saveErrorMessage((e as { message?: string }).message))
     } finally {
