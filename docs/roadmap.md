@@ -12,9 +12,10 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 - [x] R4 La agencia da de alta y borra clientes desde el panel · origen: existente · specs 005 y 006
 
 - [x] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 1, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
+- [x] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
 
 ## Ahora
-- [ ] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, T8-T10) · listo cuando: publicación real en un sitio de prueba y `npm run test` y `test:db` en verde
+(nada en curso; lo siguiente es R7, cuando la persona lo pida)
 
 ## Siguiente
 - [ ] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · depende de: R6 · listo cuando: lo mismo que R6 con un sitio restaurante
