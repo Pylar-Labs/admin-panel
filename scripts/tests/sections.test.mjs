@@ -37,6 +37,18 @@ test('S11: los ejemplos de profesional y portfolio no son de comercio; la landin
   assert.deepEqual(examplesFor(null), landing)
 })
 
+test('S14: restaurante sin servicios ni testimonios; «Página propia» solo con Negocio+', () => {
+  const base = LANDING.filter((s) => s !== 'servicios' && s !== 'testimonios')
+  for (const plan of [undefined, null, 'esencial', 'catalogo']) assert.deepEqual(sectionsFor('restaurante', plan), base, String(plan))
+  assert.deepEqual(sectionsFor('restaurante', 'negocio'), ['negocio', 'imagenes', 'catalogo', 'pagina', 'redes', 'publicar', 'cuenta'])
+  assert.deepEqual(sectionsFor('landing', 'negocio'), LANDING)
+})
+
+test('S14: los ejemplos de restaurante hablan de comida', () => {
+  assert.equal(examplesFor('restaurante').product, 'Ej: Milanesa napolitana')
+  assert.equal(examplesFor('restaurante').category, 'Ej: Platos principales')
+})
+
 test('S11: la etiqueta «admin» del menú solo la ve la agencia', () => {
   const sidebar = readFileSync(new URL('../../src/components/admin/Sidebar.tsx', import.meta.url), 'utf8')
   const badges = sidebar.split('\n').filter((l) => l.includes('>admin</span>'))

@@ -43,6 +43,10 @@ export async function saveThenRemove<E>(
 
 type MainImages = { logo: string | null; hero: string | null }
 
+// Templates cuyas fotos (principal, galería) van en lo publicado: su archivo no se borra al quitarlas o reemplazarlas.
+export const publishedImages = (template: string | null | undefined) =>
+  template === 'portfolio' || template === 'profesional' || template === 'restaurante'
+
 // Archivos a borrar tras guardar el logo y la imagen principal: los que se quitaron o reemplazaron. Si la imagen principal va en lo
 // publicado (portfolio y profesional), ninguno: borrarla rompería la web hasta volver a publicar.
 export function removedMainImages(published: boolean, saved: MainImages, next: MainImages): string[] {

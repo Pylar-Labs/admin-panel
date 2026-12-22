@@ -534,6 +534,187 @@ export const CONTRACTS = {
       "min": 8,
       "max": 15
     }
+  },
+  "restaurante": {
+    "version": "1.1",
+    "limits": {
+      "name": {
+        "max": 80,
+        "singleLine": true
+      },
+      "tagline": {
+        "max": 80,
+        "singleLine": true
+      },
+      "description": {
+        "max": 500,
+        "singleLine": false
+      },
+      "hero.headline": {
+        "max": 80,
+        "singleLine": true
+      },
+      "hero.subheadline": {
+        "max": 500,
+        "singleLine": false
+      },
+      "hero.ctaPrimary.label": {
+        "max": 40,
+        "singleLine": true
+      },
+      "hero.ctaSecondary.label": {
+        "max": 40,
+        "singleLine": true
+      },
+      "hero.image.alt": {
+        "max": 120,
+        "singleLine": true
+      },
+      "about.title": {
+        "max": 80,
+        "singleLine": false
+      },
+      "about.body": {
+        "max": 500,
+        "singleLine": false
+      },
+      "about.highlights[]": {
+        "max": 40,
+        "singleLine": false
+      },
+      "about.image.alt": {
+        "max": 120,
+        "singleLine": true
+      },
+      "contact.email": {
+        "max": 254,
+        "singleLine": false
+      },
+      "social.instagram": {
+        "max": 2000,
+        "singleLine": false
+      },
+      "social.facebook": {
+        "max": 2000,
+        "singleLine": false
+      },
+      "menu.categories[].name": {
+        "max": 40,
+        "singleLine": true
+      },
+      "menu.categories[].dishes[].name": {
+        "max": 80,
+        "singleLine": true
+      },
+      "menu.categories[].dishes[].description": {
+        "max": 160,
+        "singleLine": true
+      },
+      "menu.categories[].dishes[].image.alt": {
+        "max": 120,
+        "singleLine": true
+      },
+      "menu.ctaLabel": {
+        "max": 40,
+        "singleLine": true
+      },
+      "schedule[].day": {
+        "max": 40,
+        "singleLine": true
+      },
+      "schedule[].hours": {
+        "max": 80,
+        "singleLine": true
+      },
+      "location.address": {
+        "max": 150,
+        "singleLine": true
+      },
+      "gallery[].alt": {
+        "max": 120,
+        "singleLine": true
+      },
+      "page.slug": {
+        "max": 60,
+        "singleLine": false
+      },
+      "page.title": {
+        "max": 80,
+        "singleLine": true
+      },
+      "page.blocks[].title": {
+        "max": 80,
+        "singleLine": true
+      },
+      "page.blocks[].text": {
+        "max": 500,
+        "singleLine": false
+      },
+      "page.blocks[].image.alt": {
+        "max": 120,
+        "singleLine": true
+      },
+      "sections.menu.title": {
+        "max": 80,
+        "singleLine": true
+      },
+      "sections.menu.subtitle": {
+        "max": 200,
+        "singleLine": true
+      },
+      "sections.gallery.title": {
+        "max": 80,
+        "singleLine": true
+      },
+      "sections.gallery.subtitle": {
+        "max": 200,
+        "singleLine": true
+      },
+      "sections.location.title": {
+        "max": 80,
+        "singleLine": true
+      },
+      "sections.location.subtitle": {
+        "max": 200,
+        "singleLine": true
+      },
+      "sections.contact.title": {
+        "max": 80,
+        "singleLine": true
+      },
+      "sections.contact.subtitle": {
+        "max": 200,
+        "singleLine": true
+      }
+    },
+    "maxItems": {
+      "about.highlights": 5,
+      "menu.categories": 12,
+      "schedule": 7,
+      "gallery": 12,
+      "page.blocks": 6
+    },
+    "icons": [],
+    "languages": [
+      "es",
+      "en",
+      "pt"
+    ],
+    "currencies": [
+      "ARS",
+      "USD",
+      "EUR",
+      "BRL",
+      "MXN",
+      "CLP",
+      "COP",
+      "PEN",
+      "UYU"
+    ],
+    "whatsappDigits": {
+      "min": 8,
+      "max": 15
+    }
   }
 } as const
 

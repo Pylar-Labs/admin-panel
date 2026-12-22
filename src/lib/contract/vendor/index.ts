@@ -2,5 +2,6 @@
 import * as landing from './landing/content/site.schema'
 import * as portfolio from './portfolio/content/site.schema'
 import * as profesional from './profesional/content/site.schema'
+import * as restaurante from './restaurante/content/site.schema'
 
-export const VALIDATORS = { landing, portfolio, profesional } as const
+export const VALIDATORS = { landing, portfolio, profesional, restaurante } as const

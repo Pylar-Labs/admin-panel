@@ -14,10 +14,12 @@ import {
   Menu,
   Users,
   Rocket,
+  FileText,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSiteTemplate } from '@/hooks/useSiteTemplate'
 import { COMMON_SECTIONS, sectionsFor } from '@/lib/sections'
+import { sectionLabel } from '@/lib/publish/locate-errors'
 
 const CLIENTS_ITEM = { href: '/admin/clientes', label: 'Clientes', icon: Users }
 const NAV_ITEMS = [
@@ -25,6 +27,7 @@ const NAV_ITEMS = [
   { href: '/admin/imagenes', label: 'Imágenes', icon: Image },
   { href: '/admin/servicios', label: 'Servicios', icon: Wrench },
   { href: '/admin/catalogo', label: 'Catálogo', icon: ShoppingBag },
+  { href: '/admin/pagina', label: 'Página propia', icon: FileText },
   { href: '/admin/testimonios', label: 'Testimonios', icon: Star },
   { href: '/admin/redes', label: 'Redes sociales', icon: Share2 },
   { href: '/admin/publicar', label: 'Publicar', icon: Rocket },
@@ -35,9 +38,9 @@ type Access = { isAdmin: boolean; hasClient: boolean }
 
 function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void } & Access) {
   const pathname = usePathname()
-  const { template } = useSiteTemplate()
-  const visible = template ? sectionsFor(template) : COMMON_SECTIONS
-  const siteItems = NAV_ITEMS.filter((i) => visible.some((s) => i.href === `/admin/${s}`)).map((i) => (template === 'portfolio' && i.href === '/admin/catalogo' ? { ...i, label: 'Proyectos' } : i))
+  const { template, plan } = useSiteTemplate()
+  const visible = template ? sectionsFor(template, plan) : COMMON_SECTIONS
+  const siteItems = NAV_ITEMS.filter((i) => visible.some((s) => i.href === `/admin/${s}`)).map((i) => (i.href === '/admin/catalogo' ? { ...i, label: sectionLabel('catalogo', template) } : i))
   // Admin: «Clientes» siempre; las secciones de datos solo con un cliente elegido. Cliente: el menú de siempre.
   const items = isAdmin
     ? [CLIENTS_ITEM, ...(hasClient ? siteItems.filter((i) => i.href !== '/admin/publicar') : siteItems.filter((i) => i.href === '/admin/cuenta'))]
@@ -52,6 +55,7 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
         {onClose && (
           <button
             onClick={onClose}
+            aria-label="Cerrar menú"
             className="text-muted-foreground hover:text-foreground lg:hidden"
           >
             <X size={18} />

@@ -2,16 +2,17 @@
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { publishSite, retryDeploy, getPublishStatus, resolveContract, sectionIssues, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
-import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
+import { buildSiteData, tablesFor } from '../../src/lib/publish/build-site-data.ts'
 import { visibleResult, formatPublishedAt } from '../../src/lib/publish/view.ts'
 import { createGithub } from '../../src/lib/publish/github.ts'
 import { createVercel, triggerDeploy } from '../../src/lib/publish/vercel.ts'
 import * as landing from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
 import * as profesional from '../../src/lib/contract/vendor/profesional/content/site.schema.ts'
+import * as restaurante from '../../src/lib/contract/vendor/restaurante/content/site.schema.ts'
 
 // index.ts importa sin extensión (no corre en node --test): mismo mapa a mano.
-const VALIDATORS = { landing, portfolio, profesional }
+const VALIDATORS = { landing, portfolio, profesional, restaurante }
 const { validateSite } = VALIDATORS.landing
 
 const T0 = Date.parse('2026-11-25T12:00:00.000Z')
@@ -46,7 +47,8 @@ function make(over = {}) {
     byTemplate: {
       landing: { schemaVersion: '2.3', validate: (data) => { log('validate'); return validateSite(data) } },
       portfolio: { schemaVersion: VALIDATORS.portfolio.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.portfolio.validateSite(data) } },
-      profesional: { schemaVersion: VALIDATORS.profesional.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.profesional.validateSite(data) } },
+      restaurante: { schemaVersion: VALIDATORS.restaurante.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.restaurante.validateSite(data) } },
+      profesional: { schemaVersion:VALIDATORS.profesional.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.profesional.validateSite(data) } },
     },
     ensureRow: async () => log('ensureRow'),
     acquire: async (_site, nowIso, cutoffIso) => {
@@ -375,7 +377,7 @@ test('S2: portfolio con la web en otra versión (2.3) bloquea con version_mismat
 })
 
 test('S2: template desconocido no publica (unavailable) y restaura', async () => {
-  const m = make({ webVersion: '1.0', rows: portfolioRows({ template: 'restaurante' }) })
+  const m = make({ webVersion: '1.0', rows: portfolioRows({ template: 'otro' }) })
   assert.equal((await publish(m)).status, 'unavailable')
   assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion') && m.state.calls.includes('restore'))
 })
@@ -385,7 +387,7 @@ test('S2: resolveContract elige por template: portfolio el suyo, ausente o nulo 
   assert.equal(resolveContract(deps, 'portfolio'), deps.byTemplate.portfolio)
   assert.equal(resolveContract(deps, undefined), deps.byTemplate.landing)
   assert.equal(resolveContract(deps, null), deps.byTemplate.landing)
-  for (const unknown of ['restaurante', 'toString']) assert.throws(() => resolveContract(deps, unknown), /Template sin contrato/)
+  for (const unknown of ['otro', 'toString']) assert.throws(() => resolveContract(deps, unknown), /Template sin contrato/)
 })
 
 test('S2: un portfolio válido no da errores con su contrato, y sí con el de landing', () => {
@@ -594,5 +596,121 @@ test('S11: un 403 por límite de peticiones de GitHub es pasajero, no un problem
   for (const headers of [{ 'x-ratelimit-remaining': '0' }, { 'retry-after': '60' }]) {
     const gh = createGithub({ token: 't', fetch: async () => new Response('', { status: 403, headers }) })
     await assert.rejects(gh.readSchemaVersion('o/r', 'main'), { name: 'Error' })
+  }
+})
+
+// ── S13 · restaurante ──────────────────────────────────────────────────────
+
+const dish = (id, category, order, over = {}) => ({ id, slug: id, name: `Plato ${id}`, category, order, active: true, price: 100, ...over })
+const restaurantRows = (config = {}, rows = {}) => ({
+  config: { ...validRows().config, template: 'restaurante', hero_cta_primary_href: '#menu', ...config },
+  services: [], testimonials: [], gallery: [],
+  products: [dish('a', 'Entradas', 1)],
+  ...rows,
+})
+const built = (config, rows) => buildSiteData(restaurantRows(config, rows)).data
+const valid = (data) => assert.deepEqual(restaurante.validateSite(data).errors, [])
+
+test('S13: un restaurante publica con SU contrato, aunque falten las columnas nuevas', async () => {
+  const m = make({ webVersion: restaurante.SCHEMA_VERSION })
+  m.state.rows = restaurantRows()
+  assert.equal((await publish(m)).status, 'saved')
+  assert.equal(m.state.row.published_schema_version, restaurante.SCHEMA_VERSION)
+})
+
+test('S13: platos activos agrupados por categoría, en el orden del primer plato de cada una', () => {
+  const data = built({}, { products: [dish('c', 'Postres', 3), dish('b', 'Entradas', 2), dish('a', 'Postres', 1), dish('z', 'Bebidas', 0, { active: false })] })
+  assert.deepEqual(data.menu.categories.map((c) => [c.name, c.dishes.map((d) => d.id)]), [['Postres', ['a', 'c']], ['Entradas', ['b']]])
+  valid(data)
+})
+
+test('S13: el plato lleva descripción, foto con texto alternativo y «Destacado»', () => {
+  const data = built({}, { products: [dish('a', 'E', 1, { description: 'Rica', image_url: 'https://x/a.png', image_alt: 'Plato', featured: true }), dish('b', 'E', 2, { featured: false, image_alt: 'sin foto' })] })
+  assert.deepEqual(data.menu.categories[0].dishes, [
+    { id: 'a', name: 'Plato a', description: 'Rica', price: 100, image: { url: 'https://x/a.png', alt: 'Plato' }, featured: true },
+    { id: 'b', name: 'Plato b', price: 100 },
+  ])
+  valid(data)
+})
+
+test('S13: menu lleva currency, buttonMode y ctaLabel; el precio se omite si no hay o si «mostrar precios» está apagado', () => {
+  const data = built({ menu_button_mode: 'reservar', product_cta_label: 'Reservar', currency: 'USD' }, { products: [dish('a', 'E', 1, { price: null })] })
+  assert.deepEqual([data.menu.currency, data.menu.buttonMode, data.menu.ctaLabel], ['USD', 'reservar', 'Reservar'])
+  assert.ok(!('price' in data.menu.categories[0].dishes[0]))
+  valid(data)
+  assert.ok(!('price' in built({ show_prices: false }).menu.categories[0].dishes[0]))
+})
+
+test('S13: schedule trae solo los días cargados, con el nombre del día en el idioma del sitio', () => {
+  const hours = { domingo: '12 a 17', lunes: 'Cerrado', martes: '' }
+  assert.deepEqual(built({ hours }).schedule, [{ day: 'Lunes', hours: 'Cerrado' }, { day: 'Domingo', hours: '12 a 17' }])
+  assert.deepEqual(built({ hours, language: 'en' }).schedule.map((r) => r.day), ['Monday', 'Sunday'])
+  assert.deepEqual(built({ hours, language: 'pt' }).schedule.map((r) => r.day), ['Segunda-feira', 'Domingo'])
+  assert.equal(built({ hours: {} }).schedule, undefined)
+})
+
+test('S13: location = dirección, mapa y «Cómo llegar»; foto principal y de Nosotros con texto alternativo', () => {
+  const data = built({
+    address: 'Calle 1', map_embed_url: 'https://maps.example/e', directions_url: 'https://maps.example/d',
+    hero_image_url: 'https://x/h.png', hero_image_alt: 'Salón', about_image_url: 'https://x/n.png', about_image_alt: 'Cocina',
+  })
+  assert.deepEqual(data.location, { address: 'Calle 1', mapEmbedUrl: 'https://maps.example/e', directionsUrl: 'https://maps.example/d' })
+  assert.deepEqual(data.hero.image, { url: 'https://x/h.png', alt: 'Salón' })
+  assert.deepEqual(data.about.image, { url: 'https://x/n.png', alt: 'Cocina' })
+  valid(data)
+})
+
+test('S13: gallery = fotos activas en orden, con su descripción como texto alternativo', () => {
+  const photo = (id, order, active = true) => ({ id, image_url: `https://x/${id}.png`, caption: `Foto ${id}`, order, active })
+  const data = built({}, { gallery: [photo('b', 2), photo('a', 1), photo('z', 0, false)] })
+  assert.deepEqual(data.gallery, [{ url: 'https://x/a.png', alt: 'Foto a' }, { url: 'https://x/b.png', alt: 'Foto b' }])
+  valid(data)
+})
+
+test('S13: plan y page solo con Negocio+', () => {
+  const extra_page = { slug: 'historia', title: 'Historia', blocks: [{ title: 'T', text: 'x', image: { url: '', alt: '' } }] }
+  for (const plan of [null, 'esencial', 'catalogo']) {
+    const data = built({ plan, extra_page })
+    assert.ok(!('plan' in data) && !('page' in data), String(plan))
+  }
+  const data = built({ plan: 'negocio', extra_page })
+  assert.equal(data.plan, 'negocio')
+  assert.deepEqual(data.page, { slug: 'historia', title: 'Historia', blocks: [{ title: 'T', text: 'x' }] })
+  valid(data)
+  assert.deepEqual(restaurante.validateSite(built({ plan: 'negocio', extra_page: null })).errors.map((e) => e.code), ['plan_requires_page'])
+})
+
+test('S13: no manda lo que el contrato de restaurante no admite', () => {
+  const data = built(
+    { about_stats: [{ value: '1', label: 'a' }], address: 'Calle 1', section_titles: { services: { title: 'S' }, contact: { title: 'C' } } },
+    { services: validRows().services, testimonials: [{ id: 't', author_name: 'A', text: 'B', order: 1, active: true }] },
+  )
+  for (const k of ['services', 'testimonials', 'products', 'productGridConfig']) assert.ok(!(k in data), k)
+  assert.ok(!('stats' in data.about) && !('address' in data.contact))
+  assert.deepEqual(data.sections, { contact: { title: 'C' } })
+  valid(data)
+})
+
+test('S13: un plato sin categoría no se descarta: error en Menú ligado a su producto', async () => {
+  const m = make({ webVersion: restaurante.SCHEMA_VERSION })
+  m.state.rows = restaurantRows({}, { products: [dish('a', 'E', 1), dish('b', null, 2)] })
+  const r = await publish(m)
+  assert.equal(r.status, 'errors')
+  assert.deepEqual(r.errors.map((e) => e.locations), [[{ section: 'catalogo', field: 'Categoría', item: 'Plato b', source: { table: 'products', id: 'b' } }]])
+})
+
+test('S13: la galería se lee solo en restaurante; cada template lee sus tablas', () => {
+  assert.deepEqual(tablesFor('restaurante'), ['products', 'gallery'])
+  assert.deepEqual(tablesFor('portfolio'), ['products'])
+  for (const t of ['landing', 'profesional', undefined]) assert.deepEqual(tablesFor(t), ['services', 'products', 'testimonials'])
+})
+
+test('S5: las columnas de restaurante no cambian lo que publican los otros tres templates', () => {
+  const extra = { plan: 'negocio', about_image_url: 'https://x/n.png', about_image_alt: 'a', menu_button_mode: 'pedir', directions_url: 'https://x', extra_page: { slug: 'a' } }
+  for (const template of ['landing', 'portfolio', 'profesional']) {
+    const rows = { ...validRows(), products: [dish('a', 'E', 1)] }
+    const before = buildSiteData({ ...rows, config: { ...rows.config, template } })
+    const after = buildSiteData({ ...rows, config: { ...rows.config, template, ...extra }, products: [{ ...rows.products[0], image_alt: 'x', featured: true }], gallery: [{ id: 'g', image_url: 'https://x/g.png', active: true }] })
+    assert.deepEqual(after, before, template)
   }
 })

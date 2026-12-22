@@ -15,7 +15,7 @@ test('toda página que guarda site_config pasa por la compuerta', () => {
   const pages = readdirSync(new URL('../../src/app/admin', import.meta.url), { recursive: true })
     .map((f) => f.replaceAll('\\', '/'))
     .filter((f) => f.endsWith('page.tsx') && src(`app/admin/${f}`).includes('upsertSiteConfig('))
-  assert.deepEqual(pages.sort(), ['catalogo/page.tsx', 'imagenes/page.tsx', 'negocio/page.tsx', 'redes/page.tsx'])
+  assert.deepEqual(pages.sort(), ['catalogo/page.tsx', 'imagenes/page.tsx', 'negocio/page.tsx', 'pagina/page.tsx', 'redes/page.tsx'])
   for (const page of pages) {
     assert.match(src(`app/admin/${page}`), /export default function \w+\(\) \{\s*return <SiteConfigGate>/, page)
   }

@@ -20,6 +20,7 @@ export async function createClientAction(input: OnboardInput): Promise<OnboardRe
     confirmDuplicateName: input?.confirmDuplicateName === true,
     // El servidor valida el valor (solo los templates ofrecidos).
     template: typeof input?.template === 'string' ? input.template : undefined,
+    plan: typeof input?.plan === 'string' ? input.plan : undefined,
   }
   const h = await headers()
   const origin = h.get('origin') ?? `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`

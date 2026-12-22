@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/admin/NativeSelect'
-import { OFFERED_TEMPLATES, TEMPLATE_LABEL } from '@/lib/clients/template'
+import { OFFERED_PLANS, OFFERED_TEMPLATES, PLAN_LABEL, TEMPLATE_LABEL } from '@/lib/clients/template'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -33,6 +33,7 @@ export default function ClientesPage() {
   const [email, setEmail] = useState('')
   const [businessName, setBusinessName] = useState('')
   const [template, setTemplate] = useState<string>('landing')
+  const [plan, setPlan] = useState<string>(OFFERED_PLANS[0])
   const [formError, setFormError] = useState<string | null>(null)
   // Mensaje de «nombre repetido»: mientras exista, el siguiente envío lleva la confirmación.
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null)
@@ -71,12 +72,13 @@ export default function ClientesPage() {
     setFormError(null)
     setLeftover([])
     startTransition(async () => {
-      const result = await createClientAction({ email, businessName, confirmDuplicateName: confirmMessage !== null, template })
+      const result = await createClientAction({ email, businessName, confirmDuplicateName: confirmMessage !== null, template, plan })
       if (result.status === 'created') {
         toast.success(`Invitación enviada a ${result.email}`)
         setEmail('')
         setBusinessName('')
         setTemplate('landing')
+        setPlan(OFFERED_PLANS[0])
         setConfirmMessage(null)
         applyList(await listClientsAction())
         return
@@ -203,6 +205,16 @@ export default function ClientesPage() {
                 ))}
               </NativeSelect>
             </div>
+            {template === 'restaurante' && (
+              <div className="space-y-2">
+                <Label htmlFor="client-plan">Plan</Label>
+                <NativeSelect id="client-plan" value={plan} onChange={(e) => setPlan(e.target.value)} disabled={isPending}>
+                  {OFFERED_PLANS.map((p) => (
+                    <option key={p} value={p}>{PLAN_LABEL[p]}</option>
+                  ))}
+                </NativeSelect>
+              </div>
+            )}
             {confirmMessage && (
               <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
                 {confirmMessage}
@@ -245,7 +257,7 @@ export default function ClientesPage() {
                     <p className="truncate text-sm text-muted-foreground">{c.email ?? '—'}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant="outline">{TEMPLATE_LABEL[c.template as keyof typeof TEMPLATE_LABEL] ?? c.template}</Badge>
+                    <Badge variant="outline">{TEMPLATE_LABEL[c.template as keyof typeof TEMPLATE_LABEL] ?? c.template}{c.plan ? ` · ${PLAN_LABEL[c.plan as keyof typeof PLAN_LABEL] ?? c.plan}` : ''}</Badge>
                     <Badge variant={c.status === 'activo' ? 'default' : 'secondary'}>{STATUS_LABEL[c.status]}</Badge>
                     <Button size="sm" variant="outline" onClick={() => choose(c)}>
                       Editar

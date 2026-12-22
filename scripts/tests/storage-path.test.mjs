@@ -2,7 +2,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { storagePathFromUrl, safeFileName, removedMainImages, uniquePath, saveThenRemove } from '../../src/lib/storage.ts'
+import { storagePathFromUrl, safeFileName, removedMainImages, uniquePath, saveThenRemove, publishedImages } from '../../src/lib/storage.ts'
+
+test('S14: en restaurante las fotos van en lo publicado y no se borran; en landing sí', () => {
+  for (const t of ['restaurante', 'portfolio', 'profesional']) assert.equal(publishedImages(t), true, t)
+  for (const t of ['landing', null, undefined]) assert.equal(publishedImages(t), false)
+  const page = readFileSync(new URL('../../src/app/admin/imagenes/page.tsx', import.meta.url), 'utf8')
+  assert.match(page, /removedMainImages\(published,/)
+  assert.match(page, /published \? \[\] : \[url\]/)
+})
 
 test('al quitar logo o imagen principal: landing borra sus archivos; portfolio no (la web publicada los usa)', () => {
   const saved = { logo: 'logo-url', hero: 'hero-url' }

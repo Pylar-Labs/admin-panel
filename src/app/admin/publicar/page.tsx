@@ -8,14 +8,14 @@ import { useSiteTemplate } from '@/hooks/useSiteTemplate'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { SECTION_LABELS } from '@/lib/publish/locate-errors'
+import { sectionLabel } from '@/lib/publish/locate-errors'
 import type { LocatedError, Section } from '@/lib/publish/locate-errors'
 import type { PublishResult, PublishStatus } from '@/lib/publish/publish'
 import { formatPublishedAt, visibleResult } from '@/lib/publish/view'
 
 const PATHS: Record<Section, string> = {
   negocio: '/admin/negocio', servicios: '/admin/servicios', catalogo: '/admin/catalogo',
-  testimonios: '/admin/testimonios', imagenes: '/admin/imagenes', redes: '/admin/redes',
+  testimonios: '/admin/testimonios', imagenes: '/admin/imagenes', redes: '/admin/redes', pagina: '/admin/pagina',
 }
 const POLL_MS = 5000
 
@@ -37,7 +37,7 @@ function StatusLine({ status }: { status: PublishStatus | null }) {
 }
 
 function ErrorList({ errors }: { errors: LocatedError[] }) {
-  const portfolio = useSiteTemplate().template === 'portfolio'
+  const { template } = useSiteTemplate()
   return (
     <Alert variant="destructive">
       <AlertCircle />
@@ -50,7 +50,7 @@ function ErrorList({ errors }: { errors: LocatedError[] }) {
               <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
                 {e.locations.map((l, j) => (
                   <Link key={j} href={PATHS[l.section]} className="underline underline-offset-2">
-                    {portfolio && l.section === 'catalogo' ? 'Proyectos' : SECTION_LABELS[l.section]} › {l.field}{l.item ? ` (${l.item})` : ''}
+                    {sectionLabel(l.section, template)} ›{l.field}{l.item ? ` (${l.item})` : ''}
                   </Link>
                 ))}
               </p>

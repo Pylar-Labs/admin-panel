@@ -5,7 +5,7 @@ import { VALIDATORS } from '@/lib/contract/vendor'
 import { createGithub } from '@/lib/publish/github'
 import { createVercel, triggerDeploy } from '@/lib/publish/vercel'
 import type { Deps, DeployRow } from '@/lib/publish/publish'
-import type { SiteRows } from '@/lib/publish/build-site-data'
+import { tablesFor, type SiteRows } from '@/lib/publish/build-site-data'
 
 // Único lugar que lee los tokens (GITHUB_TOKEN, VERCEL_TOKEN) y toca `site_deploy` con la clave de servidor.
 // Si falta un token, falla recién al usarlo con un error `MissingCredentials` (el flujo lo traduce a un mensaje claro).
@@ -78,15 +78,15 @@ export function makeDeps(userClient: SupabaseClient): Deps {
       const config = await userClient.from('site_config').select('*').eq('site_id', siteId).maybeSingle()
       throwOn(config.error)
       if (!config.data) return null
-      // Portfolio no usa servicios ni testimonios: no se leen.
-      const tables = config.data.template === 'portfolio' ? ['products'] : ['services', 'products', 'testimonials']
+      // Cada template lee solo lo que usa (portfolio sin servicios ni testimonios; restaurante con galería).
+      const tables = tablesFor(config.data.template)
       const [a, b, c] = await Promise.all(
         tables.map((table) => userClient.from(table).select('*').eq('site_id', siteId))
       )
       const got = Object.fromEntries(tables.map((t, i) => [t, [a, b, c][i]]))
       for (const r of Object.values(got)) throwOn(r.error)
       const rowsOf = (t: string) => got[t]?.data ?? []
-      return { config: config.data, services: rowsOf('services'), products: rowsOf('products'), testimonials: rowsOf('testimonials') } as SiteRows
+      return { config: config.data, services: rowsOf('services'), products: rowsOf('products'), testimonials: rowsOf('testimonials'), gallery: rowsOf('gallery') } as SiteRows
     },
 
     github: {

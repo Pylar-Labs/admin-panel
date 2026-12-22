@@ -2,10 +2,12 @@
 
 import { useState, useTransition, useEffect, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
-import { upsertSiteConfig, getGallery, addGalleryImage, deleteGalleryImage } from '@/lib/supabase/queries'
+import { upsertSiteConfig, getGallery, addGalleryImage, updateGalleryImage, deleteGalleryImage } from '@/lib/supabase/queries'
+import { RESTAURANT_EXAMPLES } from '@/lib/examples'
+import { isOverMaxItems, type TextLimit } from '@/lib/contract/limits'
 import { createClient } from '@/lib/supabase/client'
 import { saveErrorMessage } from '@/lib/utils'
-import { removedMainImages, saveThenRemove, uniquePath } from '@/lib/storage'
+import { publishedImages, removedMainImages, saveThenRemove, uniquePath } from '@/lib/storage'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
@@ -22,10 +24,63 @@ import { mainImageOnly } from '@/lib/sections'
 import { Upload, X } from 'lucide-react'
 import type { GalleryImage, SiteConfig } from '@/types/database'
 
+const R = CONTRACTS.restaurante
+
+// Texto alternativo de una foto de restaurante: avisa si falta, sin impedir guardar.
+function AltField({ id, value, onChange, limit, placeholder, missing }: {
+  id: string; value: string; onChange: (value: string) => void; limit: TextLimit; placeholder: string; missing: boolean
+}) {
+  return (
+    <div className="space-y-2 pt-2">
+      <Label htmlFor={id}>Texto alternativo de la foto (obligatorio si hay foto)</Label>
+      <LimitedField id={id} value={value} onChange={onChange} limit={limit} placeholder={placeholder} />
+      <p className="text-xs text-zinc-500">Describe la foto para quien no puede verla.</p>
+      {missing && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+    </div>
+  )
+}
+
+// Foto de la galería de restaurante: la descripción (`caption`) es su texto alternativo.
+function GalleryPhoto({ image, number, onSaved, onDelete }: { image: GalleryImage; number: number; onSaved: () => void; onDelete: () => void }) {
+  const [caption, setCaption] = useState(image.caption ?? '')
+  const [isPending, startTransition] = useTransition()
+
+  function handleSave(e: React.FormEvent) {
+    e.preventDefault()
+    startTransition(async () => {
+      const { error } = await updateGalleryImage(image.id, { caption: caption.trim() ? caption : null })
+      if (error) { toast.error(saveErrorMessage(error)); return }
+      toast.success('Descripción guardada')
+      onSaved()
+    })
+  }
+
+  return (
+    <li className="space-y-3 rounded-lg border border-zinc-200 bg-white p-3">
+      <img src={image.image_url ?? undefined} alt={caption} className="aspect-square w-full rounded-md object-cover" />
+      <form onSubmit={handleSave} className="space-y-2">
+        <AltField id={`gallery-${image.id}`} value={caption} onChange={setCaption} limit={R.limits['gallery[].alt']} placeholder={RESTAURANT_EXAMPLES.galleryAlt} missing={!caption.trim()} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button type="submit" size="sm" variant="outline" disabled={isPending} aria-label={`Guardar descripción de la foto ${number}`}>
+            {isPending ? 'Guardando...' : 'Guardar descripción'}
+          </Button>
+          <Button type="button" size="sm" variant="destructive" onClick={onDelete} aria-label={`Quitar foto ${number}`}>Quitar</Button>
+        </div>
+      </form>
+    </li>
+  )
+}
+
 function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
   // Portfolio y profesional: solo la imagen principal (su contrato no tiene logo ni galería) y esa sí se publica.
   const onlyMain = mainImageOnly(config?.template)
   const professional = config?.template === 'profesional'
+  // Restaurante: sin logo; principal, Nosotros y galería, todas publicadas.
+  const restaurant = config?.template === 'restaurante'
+  const published = publishedImages(config?.template)
+  const maxPhotos = R.maxItems.gallery
+  const [aboutUrl, setAboutUrl] = useState<string | null>(config?.about_image_url ?? null)
+  const [aboutAlt, setAboutAlt] = useState(config?.about_image_alt ?? '')
   const [heroAlt, setHeroAlt] = useState(config?.hero_image_alt ?? '')
   const [logoUrl, setLogoUrl] = useState<string | null>(config?.logo_url ?? null)
   const [heroUrl, setHeroUrl] = useState<string | null>(config?.hero_image_url ?? null)
@@ -39,6 +94,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [uploads, setUploads] = useState(0)
   const [isPending, startTransition] = useTransition()
   const galleryInputRef = useRef<HTMLInputElement>(null)
+  const activePhotos = gallery.filter((g) => g.active !== false).length
 
   // El estado se guarda dentro de un .then, no dentro del efecto.
   const load = useCallback(() => getGallery(siteId).then(setGallery), [siteId])
@@ -49,7 +105,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
   // Borra el archivo del bucket al quitar una imagen. Mejor esfuerzo y SIEMPRE después de quitar la referencia de la base:
   // si falla, queda un archivo suelto (como antes), nunca una referencia a un archivo que no existe. Solo borra dentro de la
-  // carpeta del sitio. (Las fotos del catálogo y la imagen principal de portfolio y profesional no se borran: van en lo publicado.)
+  // carpeta del sitio. (Las fotos del catálogo y las que van en lo publicado, según `publishedImages`, no se borran.)
   const removeFile = (path: string) => createClient().storage.from('images').remove([path])
 
   function handleSaveMain(e: React.FormEvent) {
@@ -59,10 +115,11 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       const error = await saveThenRemove(
         () => upsertSiteConfig(siteId, {
           hero_image_url: heroUrl,
-          ...(onlyMain ? {} : { logo_url: logoUrl }),
-          ...(professional ? { hero_image_alt: heroAlt.trim() ? heroAlt : null } : {}),
+          ...(onlyMain || restaurant ? {} : { logo_url: logoUrl }),
+          ...(professional || restaurant ? { hero_image_alt: heroAlt.trim() ? heroAlt : null } : {}),
+          ...(restaurant ? { about_image_url: aboutUrl, about_image_alt: aboutAlt.trim() ? aboutAlt : null } : {}),
         }),
-        removedMainImages(onlyMain, { logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl }),
+        removedMainImages(published,{ logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl }),
         siteId, removeFile
       )
       if (error) { toast.error(saveErrorMessage(error)); return }
@@ -105,7 +162,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   function handleDelete(id: string) {
     const url = gallery.find((g) => g.id === id)?.image_url
     startTransition(async () => {
-      const error = await saveThenRemove(() => deleteGalleryImage(id), [url], siteId, removeFile)
+      const error = await saveThenRemove(() => deleteGalleryImage(id), published ? [] : [url], siteId, removeFile)
       if (error) { toast.error('Error al eliminar.'); return }
       toast.success('Imagen eliminada')
       setConfirmId(null)
@@ -117,13 +174,14 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
     <div className="max-w-2xl space-y-8">
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">Imágenes</h1>
-        <p className="mt-1 text-sm text-zinc-500">{professional ? 'Tu foto profesional.' : onlyMain ? 'Imagen principal de tu web.' : 'Logo, imagen principal y galería de fotos.'}</p>
+        <p className="mt-1 text-sm text-zinc-500">{professional ? 'Tu foto profesional.' : onlyMain ? 'Imagen principal de tu web.' : restaurant ? 'Imagen principal, foto de Nosotros y galería.' : 'Logo, imagen principal y galería de fotos.'}</p>
       </div>
 
-      <SectionIssues section="imagenes" refreshKey={saved} />
+      {/* En restaurante las fotos y descripciones de la galería también cambian los avisos. */}
+      <SectionIssues section="imagenes" refreshKey={restaurant ? `${saved}|${gallery.map((g) => `${g.id}:${g.caption ?? ''}`).join()}` : saved} />
 
       <form onSubmit={handleSaveMain} className="space-y-6">
-        {!onlyMain && (
+        {!onlyMain && !restaurant && (
         <Card>
           <CardHeader><CardTitle className="text-base">Logo</CardTitle></CardHeader>
           <CardContent className="space-y-2">
@@ -134,9 +192,9 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         )}
 
         <Card>
-          <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : 'Imagen principal (hero)'}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : restaurant ? 'Imagen principal' : 'Imagen principal (hero)'}</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {!onlyMain && <NotPublishedNotice />}
+            {!onlyMain && !restaurant && <NotPublishedNotice />}
             <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label={professional ? 'Subir foto' : 'Subir imagen principal'} onBusy={setUploads} />
             {professional && (
               <div className="space-y-2 pt-2">
@@ -145,8 +203,21 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <p className="text-xs text-zinc-500">Describe la foto para quien no puede verla.</p>
               </div>
             )}
+            {restaurant && (
+              <AltField id="hero_alt" value={heroAlt} onChange={setHeroAlt} limit={R.limits['hero.image.alt']} placeholder={RESTAURANT_EXAMPLES.heroAlt} missing={!!heroUrl && !heroAlt.trim()} />
+            )}
           </CardContent>
         </Card>
+
+        {restaurant && (
+          <Card>
+            <CardHeader><CardTitle className="text-base">Foto de Nosotros</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <ImageUpload bucket="images" path={`${siteId}/about`} currentUrl={aboutUrl} onUpload={(url) => setAboutUrl(url || null)} label="Subir foto de Nosotros" onBusy={setUploads} />
+              <AltField id="about_alt" value={aboutAlt} onChange={setAboutAlt} limit={R.limits['about.image.alt']} placeholder={RESTAURANT_EXAMPLES.aboutAlt} missing={!!aboutUrl && !aboutAlt.trim()} />
+            </CardContent>
+          </Card>
+        )}
 
         <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} />
       </form>
@@ -159,8 +230,8 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-medium text-zinc-900">Galería de fotos</h2>
-            <p className="text-sm text-zinc-500">Podés subir varias imágenes a la vez.</p>
-            <NotPublishedNotice />
+            <p className="text-sm text-zinc-500">Podés subir varias imágenes a la vez.{restaurant && ` Hasta ${maxPhotos}, cada una con su descripción.`}</p>
+            {!restaurant && <NotPublishedNotice />}
           </div>
           <Button size="sm" variant="outline" className="gap-1.5" disabled={uploading} onClick={() => galleryInputRef.current?.click()}>
             <Upload size={14} />
@@ -176,10 +247,20 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           />
         </div>
 
+        {restaurant && isOverMaxItems(activePhotos, maxPhotos) && (
+          <p className="text-sm text-destructive">Máximo {maxPhotos} fotos: se guardan igual, pero hay que dejar {maxPhotos} para publicar.</p>
+        )}
+
         {gallery.length === 0 ? (
           <p className="rounded-xl border border-dashed border-zinc-200 py-10 text-center text-sm text-zinc-400">
             La galería está vacía. Subí las primeras fotos.
           </p>
+        ) : restaurant ? (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {gallery.map((img, i) => (
+              <GalleryPhoto key={img.id} image={img} number={i + 1} onSaved={load} onDelete={() => setConfirmId(img.id)} />
+            ))}
+          </ul>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {gallery.map((img) => (

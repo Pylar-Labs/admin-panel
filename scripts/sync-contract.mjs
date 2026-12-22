@@ -10,6 +10,7 @@ export const TEMPLATES = {
   landing: { dir: 'template-landing', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts', 'lib/icons.ts'] },
   portfolio: { dir: 'template-portfolio', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts'] },
   profesional: { dir: 'template-profesional', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts', 'lib/icons.ts'] },
+  restaurante: { dir: 'template-restaurante', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts'] },
 }
 const root = (t) => new URL(`../../${TEMPLATES[t].dir}/`, import.meta.url)
 const CONTRACT_DIR = new URL('../src/lib/contract/', import.meta.url)
@@ -55,7 +56,8 @@ export function buildContract(template = 'landing') {
     maxItems,
     icons,
     languages: schema.properties.language.enum,
-    currencies: schema.properties.productGridConfig.properties.currency?.enum ?? [],
+    // Restaurante no tiene `productGridConfig`: la moneda va en el menú.
+    currencies: (schema.properties.productGridConfig ?? schema.properties.menu)?.properties.currency?.enum ?? [],
     whatsappDigits: { min: Number(digits[1]), max: Number(digits[2]) },
   }
 }

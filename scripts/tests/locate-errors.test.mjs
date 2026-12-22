@@ -1,11 +1,12 @@
 // Spec 002 (RF-2, RF-12): cada error del contrato se liga a la sección y el campo del panel donde se corrige.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { locateErrors, errorsForSection, anchorsFor, FIELDS_BY_TEMPLATE } from '../../src/lib/publish/locate-errors.ts'
+import { locateErrors, errorsForSection, anchorsFor, sectionLabel, FIELDS_BY_TEMPLATE } from '../../src/lib/publish/locate-errors.ts'
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
 import { validateSite } from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
 import * as profesional from '../../src/lib/contract/vendor/profesional/content/site.schema.ts'
+import * as restaurante from '../../src/lib/contract/vendor/restaurante/content/site.schema.ts'
 
 const err = (path, code, extra = {}) => ({ path, code, message: `msg ${path}`, ...extra })
 const prod = (id, extra = {}) => ({ id, name: `Producto ${id}`, description: 'd', image: 'https://x/p.png', price: 10, ...extra })
@@ -154,9 +155,10 @@ test('profesional: la sección se llama «Sobre mí»', () => {
 })
 
 // S11: lo que lee el cliente nombra el campo del panel, nunca la ruta del contrato.
-const TECHNICAL = /(El campo|La lista|en|exista) "|[a-z]\[\d*\]|\b[a-z]+[A-Za-z]*\.[a-z][A-Za-z]+/
+const TECHNICAL = /featured|"page"|"plan"|menu\.categories|(El campo|La lista|en|exista) "|[a-z]\[\d*\]|\b[a-z]+[A-Za-z]*\.[a-z][A-Za-z]+/
 
-test('S11: ningún aviso muestra una ruta técnica, en ninguna ruta conocida de los tres templates', () => {
+test('S11: ningún aviso muestra una ruta técnica, en ninguna ruta conocida de ningún template', () => {
+  assert.ok(Object.hasOwn(FIELDS_BY_TEMPLATE, 'restaurante'))
   const raw = (path) => [
     { path, code: 'required', message: `El campo "${path}" es obligatorio.` },
     { path, code: 'too_many', message: `La lista "${path}" admite como máximo 3 elemento(s).` },
@@ -177,4 +179,84 @@ test('S11: con los validadores reales tampoco queda ninguna ruta (reglas entre c
   for (const [template, validate] of [[null, validateSite], ['portfolio', portfolio.validateSite], ['profesional', profesional.validateSite]]) {
     for (const e of locateErrors(validate(data).errors, data, {}, template)) assert.doesNotMatch(e.message, TECHNICAL, `${template}: ${e.message}`)
   }
+})
+
+// ── S13 · restaurante ──────────────────────────────────────────────────────
+
+const menuData = { menu: { categories: [{ name: 'Entradas', dishes: [{ id: 'x', name: 'Uno' }, { id: 'y', name: 'Dos' }] }, { name: 'entradas', dishes: [{ id: 'x', name: 'Tres' }] }] } }
+const menuSources = Object.fromEntries([['0].dishes[0', 'p1'], ['0].dishes[1', 'p2'], ['1].dishes[0', 'p3']].map(([at, id]) => [`menu.categories[${at}]`, { table: 'products', id }]))
+const located = (path, code) => locateErrors([{ path, code, message: '' }], menuData, menuSources, 'restaurante')[0]
+
+test('S13: un error de un plato va a Menú con su producto; uno de categoría, a todos sus platos', () => {
+  assert.deepEqual(located('menu.categories[0].dishes[1].image.alt', 'required').locations, [{ section: 'catalogo', field: 'Texto alternativo de la foto', item: 'Dos', source: { table: 'products', id: 'p2' } }])
+  assert.deepEqual(located('menu.categories[0].name', 'too_long').locations.map((l) => [l.section, l.field, l.source.id]), [['catalogo', 'Categoría', 'p1'], ['catalogo', 'Categoría', 'p2']])
+  assert.deepEqual(located('menu.categories[1].dishes[0].id', 'duplicate_id').locations.map((l) => l.source.id), ['p1', 'p3'])
+})
+
+test('S13: cada error de restaurante va a su sección', () => {
+  const sections = (path) => located(path, 'empty').locations.map((l) => l.section)
+  for (const p of ['menu', 'menu.categories', 'menu.buttonMode', 'menu.ctaLabel', 'menu.currency']) assert.deepEqual(sections(p), ['catalogo'], p)
+  for (const p of ['hero.image.alt', 'about.image.url', 'gallery[1].alt']) assert.deepEqual(sections(p), ['imagenes'], p)
+  for (const p of ['schedule[0].hours', 'location.address', 'about.body']) assert.deepEqual(sections(p), ['negocio'], p)
+  assert.equal(located('gallery[1].alt', 'empty').locations[0].item, 'Foto 2')
+})
+
+test('S14: los errores de la página propia van a su pantalla y el catálogo se llama «Menú»', () => {
+  for (const p of ['page', 'page.slug', 'page.blocks[0].text', 'page.blocks[0].image.alt']) {
+    assert.deepEqual(located(p, 'empty').locations.map((l) => l.section), ['pagina'], p)
+  }
+  assert.equal(sectionLabel('catalogo', 'restaurante'), 'Menú')
+  assert.equal(sectionLabel('catalogo', 'portfolio'), 'Proyectos')
+  assert.equal(sectionLabel('catalogo', 'landing'), 'Catálogo')
+  assert.equal(sectionLabel('pagina', 'restaurante'), 'Página propia')
+})
+
+test('S13: los avisos propios del menú y del plan no muestran nombres técnicos (validador real)', () => {
+  const d = (id, over = {}) => ({ id, name: `Plato ${id}`, featured: true, ...over })
+  const category = (name, dishes) => ({ name, dishes })
+  const base = { contact: {}, hero: { ctaPrimary: { label: 'Ir', href: '#galeria' } }, zz: 1 }
+  const broken = { ...base, plan: 'negocio', menu: { currency: 'CLP', categories: [category('Menú', [d('a', { price: 1.5 }), d('a'), d('b'), d('c'), d('e')]), category('Sopas', []), category('sopas', [d('f')]), category('Sopas!', [d('g')])] } }
+  const seen = new Set()
+  for (const data of [broken, { ...base, page: { slug: 'Mal Slug', title: 'T', blocks: [] } }]) {
+    for (const e of locateErrors(restaurante.validateSite(data).errors, data, {}, 'restaurante')) {
+      seen.add(e.code)
+      assert.doesNotMatch(e.message, TECHNICAL, e.message)
+    }
+  }
+  for (const code of ['empty_category', 'duplicate_category', 'duplicate_category_anchor', 'too_many_featured', 'plan_requires_page', 'page_requires_plan', 'invalid_slug', 'duplicate_id']) assert.ok(seen.has(code), code)
+})
+
+test('S13: el límite de categorías dice categorías y el de 120, platos (validador real)', () => {
+  const dishes = (n) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, name: `D${i}` }))
+  const messages = (categories) => {
+    const data = { menu: { categories } }
+    return locateErrors(restaurante.validateSite(data).errors, data, {}, 'restaurante').filter((e) => e.path.startsWith('menu') && e.code === 'too_many').map((e) => e.message)
+  }
+  assert.deepEqual(messages(Array.from({ length: 13 }, (_, i) => ({ name: `C${i}`, dishes: [{ id: `c${i}`, name: 'P' }] }))), ['La lista «Categorías» admite como máximo 12 elemento(s).'])
+  assert.deepEqual(messages([{ name: 'C', dishes: dishes(121) }]), ['El menú tiene 121 platos; el máximo es 120 entre todas las categorías.'])
+})
+
+test('S13: un botón a una galería o ubicación que no existe se ubica también en su sección', () => {
+  const sections = (href) => locateErrors([{ path: 'hero.ctaPrimary.href', code: 'unknown_anchor', message: '' }], { hero: { ctaPrimary: { href } } }, {}, 'restaurante')[0].locations.map((l) => `${l.section}:${l.field}`)
+  assert.deepEqual(sections('#galeria'), ['negocio:Botón principal', 'imagenes:Galería'])
+  assert.deepEqual(sections('#ubicacion'), ['negocio:Botón principal', 'negocio:Ubicación'])
+})
+
+test('S13: «demasiados destacados» se ubica en el menú y en cada plato destacado', () => {
+  const data = { menu: { categories: [{ name: 'A', dishes: [{ name: 'Uno', featured: true }, { name: 'Dos' }] }, { name: 'B', dishes: [{ name: 'Tres', featured: true }] }] } }
+  const sources = { 'menu.categories[1].dishes[0]': { table: 'products', id: 'p3' } }
+  const [e] = locateErrors([{ path: 'menu', code: 'too_many_featured', message: '' }], data, sources, 'restaurante')
+  assert.deepEqual(e.locations, [
+    { section: 'catalogo', field: 'Menú' },
+    { section: 'catalogo', field: 'Destacado', item: 'Uno' },
+    { section: 'catalogo', field: 'Destacado', item: 'Tres', source: { table: 'products', id: 'p3' } },
+  ])
+})
+
+test('restaurante: los destinos que ofrece la pantalla son exactamente los que admite su validador', () => {
+  const site = (href) => ({ gallery: [{}], location: {}, hero: { ctaPrimary: { href } } })
+  const anchorError = (href) => restaurante.validateSite(site(href)).errors.find((e) => e.code === 'unknown_anchor')
+  const offered = anchorsFor('restaurante').map(([href]) => href)
+  assert.deepEqual([...offered].sort(), [...anchorError('#zzz').expected].sort())
+  for (const href of offered) assert.equal(anchorError(href), undefined, href)
 })

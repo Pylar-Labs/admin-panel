@@ -6,8 +6,8 @@ import { CONTRACTS } from '../../src/lib/contract/contract.generated.ts'
 import { needsCalcomUrl, professionalForm, professionalColumns } from '../../src/lib/professional.ts'
 
 test('cada template usa SU contrato; ausente o sin contrato propio, el de la landing', () => {
-  for (const t of ['landing', 'portfolio', 'profesional']) assert.equal(contractFor(t), CONTRACTS[t])
-  for (const t of ['restaurante', null, undefined]) assert.equal(contractFor(t), CONTRACTS.landing)
+  for (const t of ['landing', 'portfolio', 'profesional', 'restaurante']) assert.equal(contractFor(t), CONTRACTS[t])
+  for (const t of [null, undefined]) assert.equal(contractFor(t), CONTRACTS.landing)
 })
 
 test('aviso de Cal.com: solo para lo que no es una dirección de cal.com', () => {

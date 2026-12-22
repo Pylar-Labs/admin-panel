@@ -15,7 +15,7 @@ type StatusAction = { ok: true; status: PublishStatus } | Failed
 type IssuesAction = { ok: true; issues: LocatedError[] } | Failed
 
 const UNAVAILABLE: Failed = { ok: false, message: 'No se pudo completar la operación. Intentá de nuevo en unos minutos.' }
-const SECTIONS: Section[] = ['negocio', 'servicios', 'catalogo', 'testimonios', 'imagenes', 'redes']
+const SECTIONS: Section[] = ['negocio', 'servicios', 'catalogo', 'testimonios', 'imagenes', 'redes', 'pagina']
 
 export async function publish(): Promise<PublishAction> {
   const auth = await requireSiteUser()

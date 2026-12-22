@@ -13,11 +13,12 @@ type Props = {
   placeholder?: string
   rows?: number
   required?: boolean
+  list?: string // id de un `datalist` con sugerencias (solo en una línea)
 }
 
 // Campo con contador del límite del contrato (RF-6). Avisa pero nunca impide escribir ni guardar (RF-7):
 // por eso no usa `maxLength` nativo.
-export function LimitedField({ value, onChange, limit, multiline, id, placeholder, rows = 3, required }: Props) {
+export function LimitedField({ value, onChange, limit, multiline, id, placeholder, rows = 3, required, list }: Props) {
   const autoId = useId()
   const fieldId = id ?? autoId
   const note = `${fieldId}-limit`
@@ -36,7 +37,7 @@ export function LimitedField({ value, onChange, limit, multiline, id, placeholde
       {multiline ? (
         <Textarea {...common} rows={rows} onChange={(e) => onChange(e.target.value)} />
       ) : (
-        <Input {...common} onChange={(e) => onChange(e.target.value)} />
+        <Input {...common} list={list} onChange={(e) => onChange(e.target.value)} />
       )}
       <p id={note} className={cn('text-xs', invalid ? 'text-destructive' : 'text-zinc-500')}>
         {count} / {max} caracteres{limit.singleLine && ' · una sola línea'}

@@ -4,7 +4,10 @@ import { useState, useTransition, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
 import { getProducts, upsertProduct, deleteProduct, upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
-import { examplesFor } from '@/lib/examples'
+import { examplesFor, RESTAURANT_EXAMPLES } from '@/lib/examples'
+import { CONTRACTS } from '@/lib/contract/contract.generated'
+import { BUTTON_MODES, MAX_FEATURED, buttonMode, featuredCount, usedCategories } from '@/lib/restaurant'
+import { sectionLabel } from '@/lib/publish/locate-errors'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -24,7 +27,7 @@ import { SectionIssues } from '@/components/admin/SectionIssues'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import type { Product, SiteConfig } from '@/types/database'
 
-const EMPTY_FORM = { name: '', description: '', price: '', category: '', order: 0, image_url: '', link: '' }
+const EMPTY_FORM = { name: '', description: '', price: '', category: '', order: 0, image_url: '', link: '', image_alt: '', featured: false }
 // El contrato no admite decimales en estas monedas (lo dice en la descripción del precio).
 const NO_DECIMALS = ['CLP', 'COP']
 
@@ -35,9 +38,15 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const CONTRACT = contractFor(template)
   const L = CONTRACT.limits
   const examples = examplesFor(template)
-  const noun = portfolio ? 'proyecto' : 'producto'
-  const Noun = portfolio ? 'Proyecto' : 'Producto'
-  const settingsTitle = portfolio ? 'Ajustes de proyectos' : 'Ajustes del catálogo'
+  // Restaurante: el catálogo es el «Menú»; su contrato nombra los campos de otra forma.
+  const restaurant = template === 'restaurante'
+  const R = CONTRACTS.restaurante
+  const limits = restaurant
+    ? { name: R.limits['menu.categories[].dishes[].name'], description: R.limits['menu.categories[].dishes[].description'], category: R.limits['menu.categories[].name'], cta: R.limits['menu.ctaLabel'] }
+    : { name: L['products[].name'], description: L['products[].description'], category: L['products[].category'], cta: L['productGridConfig.ctaLabel'] }
+  const noun = portfolio ? 'proyecto' : restaurant ? 'plato' : 'producto'
+  const Noun = portfolio ? 'Proyecto' : restaurant ? 'Plato' : 'Producto'
+  const settingsTitle = portfolio ? 'Ajustes de proyectos' : restaurant ? 'Ajustes del menú' : 'Ajustes del catálogo'
   const [items, setItems] = useState<Product[]>([])
   const [filter, setFilter] = useState<string>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -52,6 +61,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     show_prices: config?.show_prices ?? true,
     group_by_category: config?.group_by_category ?? false,
     product_cta_label: config?.product_cta_label ?? '',
+    menu_button_mode: buttonMode(config?.menu_button_mode),
   }))
   const [savedCatalog, setSavedCatalog] = useState(false)
   const [isPendingCatalog, startCatalogTransition] = useTransition()
@@ -82,6 +92,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       order: item.order ?? 0,
       image_url: item.image_url ?? '',
       link: item.link ?? '',
+      image_alt: item.image_alt ?? '',
+      featured: item.featured === true,
     })
     setDialogOpen(true)
   }
@@ -98,6 +110,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         order: form.order,
         image_url: form.image_url || null,
         ...(portfolio ? { link: form.link.trim() || null } : {}),
+        // Restaurante: la categoría sin espacios sobrantes, para no duplicarla al agrupar.
+        ...(restaurant ? { category: form.category.trim() || null, image_alt: form.image_alt.trim() ? form.image_alt : null, featured: form.featured } : {}),
         // El identificador se crea una sola vez y no cambia al renombrar (RF-5).
         ...(editing ? {} : { slug: makeSlug(form.name, items.flatMap((i) => (i.slug ? [i.slug] : []))) }),
       }
@@ -114,7 +128,13 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   function handleSaveCatalog(e: React.FormEvent) {
     e.preventDefault()
     startCatalogTransition(async () => {
-      const { error } = await upsertSiteConfig(siteId, { ...catalog, product_cta_label: catalog.product_cta_label.trim() ? catalog.product_cta_label : null })
+      // Restaurante agrupa siempre y tiene modo de botón; a cada template solo se le envían sus columnas.
+      const { group_by_category, menu_button_mode, ...common } = catalog
+      const { error } = await upsertSiteConfig(siteId, {
+        ...common,
+        ...(restaurant ? { menu_button_mode } : { group_by_category }),
+        product_cta_label: catalog.product_cta_label.trim() ? catalog.product_cta_label : null,
+      })
       if (error) { toast.error(saveErrorMessage(error)); return }
       setSavedCatalog(true)
       toast.success(`${settingsTitle} guardados`)
@@ -142,8 +162,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">{portfolio ? 'Proyectos' : 'Catálogo'}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : template === 'profesional' ? 'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
+          <h1 className="text-xl font-semibold text-zinc-900">{sectionLabel('catalogo', template)}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
         <Button onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
@@ -164,26 +184,47 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 </NativeSelect>
                 {NO_DECIMALS.includes(catalog.currency) && <p className="text-xs text-zinc-500">En {catalog.currency} los precios van sin decimales.</p>}
               </div>
+              {restaurant && (
+                <div className="space-y-2">
+                  <Label htmlFor="cat-mode">Modo del botón de cada plato</Label>
+                  <NativeSelect id="cat-mode" value={catalog.menu_button_mode} onChange={(e) => setCatalog((c) => ({ ...c, menu_button_mode: buttonMode(e.target.value) }))}>
+                    {BUTTON_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                  </NativeSelect>
+                </div>
+              )}
               <div className="space-y-2">
-                <Label htmlFor="cat-cta">Texto del botón de consulta (opcional)</Label>
-                <LimitedField id="cat-cta" value={catalog.product_cta_label} onChange={(v) => setCatalog((c) => ({ ...c, product_cta_label: v }))} limit={L['productGridConfig.ctaLabel']} placeholder="Consultar por WhatsApp" />
+                <Label htmlFor="cat-cta">{restaurant ? 'Texto del botón (opcional)' : 'Texto del botón de consulta (opcional)'}</Label>
+                <LimitedField id="cat-cta" value={catalog.product_cta_label} onChange={(v) => setCatalog((c) => ({ ...c, product_cta_label: v }))} limit={limits.cta} placeholder={restaurant ? BUTTON_MODES.find((m) => m.value === catalog.menu_button_mode)?.label : 'Consultar por WhatsApp'} />
               </div>
             </div>
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="cat-show-prices">Mostrar precios en la web</Label>
               <Switch id="cat-show-prices" checked={catalog.show_prices} onCheckedChange={(v) => setCatalog((c) => ({ ...c, show_prices: v }))} />
             </div>
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="cat-group">Agrupar los {noun}s por categoría</Label>
-              <Switch id="cat-group" checked={catalog.group_by_category} onCheckedChange={(v) => setCatalog((c) => ({ ...c, group_by_category: v }))} />
-            </div>
+            {!restaurant && (
+              <div className="flex items-center justify-between gap-4">
+                <Label htmlFor="cat-group">Agrupar los {noun}s por categoría</Label>
+                <Switch id="cat-group" checked={catalog.group_by_category} onCheckedChange={(v) => setCatalog((c) => ({ ...c, group_by_category: v }))} />
+              </div>
+            )}
             <SaveButton isPending={isPendingCatalog} saved={savedCatalog} />
           </CardContent>
         </Card>
       </form>
 
-      {isOverMaxItems(items.length, CONTRACT.maxItems.products) && (
+      {!restaurant && isOverMaxItems(items.length, CONTRACT.maxItems.products) && (
         <p className="text-sm text-destructive">Máximo {CONTRACT.maxItems.products} {noun}s: se guardan igual, pero hay que dejar {CONTRACT.maxItems.products} para publicar.</p>
+      )}
+      {restaurant && (
+        <>
+          <p className="text-sm text-zinc-500">Los platos salen por su número de orden y las categorías aparecen en el orden de su primer plato.</p>
+          {isOverMaxItems(usedCategories(items.filter((i) => i.active)).length, R.maxItems['menu.categories']) && (
+            <p className="text-sm text-destructive">Máximo {R.maxItems['menu.categories']} categorías: se guardan igual, pero hay que dejar {R.maxItems['menu.categories']} para publicar.</p>
+          )}
+          {featuredCount(items) > MAX_FEATURED && (
+            <p className="text-sm text-destructive">Hay {featuredCount(items)} platos destacados: hay que dejar {MAX_FEATURED} para publicar.</p>
+          )}
+        </>
       )}
 
       {categories.length > 1 && (
@@ -204,7 +245,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
-          {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
+          {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : restaurant ? 'El menú está vacío. ¡Agregá el primer plato!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -223,6 +264,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               <div className="flex-1 min-w-0 pb-7">
                 <div className="flex items-start justify-between gap-1">
                   <p className="truncate text-sm font-medium text-zinc-900">{item.name}</p>
+                  {restaurant && item.featured && <Badge variant="outline" className="shrink-0 text-xs">Destacado</Badge>}
                   {item.category && <Badge variant="secondary" className="shrink-0 text-xs">{item.category}</Badge>}
                 </div>
                 {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">{item.description}</p>}
@@ -255,25 +297,46 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 onBusy={setUploads}
               />
             </div>
+            {restaurant && (
+              <div className="space-y-2">
+                <Label htmlFor="prod-alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
+                <LimitedField id="prod-alt" value={form.image_alt} onChange={(v) => setForm((f) => ({ ...f, image_alt: v }))} limit={R.limits['menu.categories[].dishes[].image.alt']} placeholder={RESTAURANT_EXAMPLES.dishAlt} />
+                {form.image_url && !form.image_alt.trim() && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="prod-name">Nombre</Label>
-              <LimitedField id="prod-name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} limit={L['products[].name']} placeholder={examples.product} required />
+              <LimitedField id="prod-name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} limit={limits.name} placeholder={examples.product} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-desc">Descripción</Label>
-              <LimitedField id="prod-desc" multiline rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={L['products[].description']} placeholder="Descripción breve..." />
+              <LimitedField id="prod-desc" multiline={!restaurant} rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={limits.description} placeholder={restaurant ? RESTAURANT_EXAMPLES.dishDescription : 'Descripción breve...'} />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={restaurant ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'grid grid-cols-2 gap-4'}>
               <div className="space-y-2">
-                <Label htmlFor="prod-price">Precio{catalog.show_prices ? ' (obligatorio para publicar)' : ' (opcional)'}</Label>
+                <Label htmlFor="prod-price">Precio{catalog.show_prices && !restaurant ? ' (obligatorio para publicar)' : ' (opcional)'}</Label>
                 <Input id="prod-price" type="number" min={0} step={NO_DECIMALS.includes(catalog.currency) ? '1' : '0.01'} value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} placeholder="0.00" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="prod-cat">Categoría</Label>
-                <LimitedField id="prod-cat" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={L['products[].category']} placeholder={examples.category} />
-                {catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
+                <Label htmlFor="prod-cat">Categoría{restaurant && ' (obligatoria para publicar)'}</Label>
+                <LimitedField id="prod-cat" list={restaurant ? 'used-categories' : undefined} value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={limits.category} placeholder={examples.category} />
+                {restaurant && <datalist id="used-categories">{usedCategories(items).map((c) => <option key={c} value={c} />)}</datalist>}
+                {restaurant && !form.category.trim() && <p className="text-xs text-destructive">Falta la categoría: se guarda igual, pero hace falta para publicar.</p>}
+                {!restaurant && catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
               </div>
             </div>
+            {restaurant && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="prod-featured">Destacado</Label>
+                  <Switch id="prod-featured" checked={form.featured} onCheckedChange={(v) => setForm((f) => ({ ...f, featured: v }))} />
+                </div>
+                <p className="text-xs text-zinc-500">Con el plan Negocio+, los destacados aparecen en la página de inicio. Hasta {MAX_FEATURED}.</p>
+                {form.featured && featuredCount(items, editing?.id, true) > MAX_FEATURED && (
+                  <p role="status" className="text-xs text-destructive">Ya hay {MAX_FEATURED} destacados: se guarda igual, pero hay que dejar {MAX_FEATURED} para publicar.</p>
+                )}
+              </div>
+            )}
             {portfolio && (
               <div className="space-y-2">
                 <Label htmlFor="prod-link">Enlace del proyecto (opcional)</Label>

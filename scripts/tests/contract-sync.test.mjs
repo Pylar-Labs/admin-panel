@@ -76,6 +76,16 @@ const VENDOR_FILES = Object.entries(TEMPLATES).flatMap(([t, { vendor }]) => vend
 const vendorUrl = (f) => new URL(`../../src/lib/contract/vendor/${f}`, import.meta.url)
 const zodOf = (pkg) => JSON.parse(readFileSync(new URL(pkg, import.meta.url), 'utf8')).version
 
+test('el contrato de restaurante sale sin productos ni íconos, con sus listas, monedas y versión', () => {
+  const c = buildContract('restaurante')
+  assert.equal(c.version, '1.1')
+  assert.deepEqual(c.icons, [])
+  assert.ok(c.currencies.includes('ARS'))
+  assert.equal(c.maxItems.gallery, 12)
+  assert.equal(c.maxItems['page.blocks'], 6)
+  assert.deepEqual(c.limits['menu.categories[].dishes[].description'], { max: 160, singleLine: true })
+})
+
 test('existen los archivos del validador copiado de cada template y ninguno importa astro/zod', () => {
   for (const f of VENDOR_FILES) {
     const text = readFileSync(vendorUrl(f), 'utf8')

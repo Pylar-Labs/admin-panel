@@ -44,5 +44,36 @@ const PROFESSIONAL: typeof LANDING = {
   testimonialRole: 'Ej: Paciente desde 2020',
 }
 
+const RESTAURANT: typeof LANDING = {
+  ...LANDING,
+  businessName: 'Ej: La Parrilla de Juan',
+  description: 'Contá qué se come en tu local y qué lo hace especial...',
+  headline: 'Cocina casera en el corazón del barrio',
+  subheadline: 'Reservá tu mesa o hacé tu pedido por WhatsApp',
+  email: 'contacto@mirestaurante.com',
+  product: 'Ej: Milanesa napolitana',
+  category: 'Ej: Platos principales',
+  instagram: 'https://instagram.com/mirestaurante',
+  facebook: 'https://facebook.com/mirestaurante',
+}
+
+// Campos que solo tiene restaurante.
+export const RESTAURANT_EXAMPLES = {
+  aboutTitle: 'Ej: Nuestra historia',
+  highlight: 'Ej: Pastas caseras',
+  dishDescription: 'Ej: Con salsa, jamón, queso y papas fritas',
+  address: 'Ej: Av. San Martín 1234, Rosario',
+  directions: 'https://maps.app.goo.gl/…',
+  hours: 'Ej: 12:00 a 15:00 y 20:00 a 00:00, o Cerrado',
+  heroAlt: 'Ej: Salón del restaurante con las mesas puestas',
+  aboutAlt: 'Ej: El equipo de cocina junto al horno de barro',
+  galleryAlt: 'Ej: Fuente de ravioles con salsa de tomate',
+  dishAlt: 'Ej: Milanesa napolitana con papas fritas',
+  pageSlug: 'eventos',
+  pageTitle: 'Ej: Eventos y cumpleaños',
+  blockTitle: 'Ej: Salón privado',
+  blockText: 'Ej: Recibimos grupos de hasta 30 personas con menú a elección.',
+}
+
 export const examplesFor = (template: string | null | undefined) =>
-  template === 'portfolio' ? PORTFOLIO : template === 'profesional' ? PROFESSIONAL : LANDING
+  template === 'portfolio' ? PORTFOLIO : template === 'profesional' ? PROFESSIONAL : template === 'restaurante' ? RESTAURANT : LANDING

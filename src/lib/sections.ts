@@ -1,8 +1,8 @@
 // Secciones del panel que usa la web de cada template (S4). Módulo puro: se prueba con `node --test`.
-export type SectionId = 'negocio' | 'imagenes' | 'servicios' | 'catalogo' | 'testimonios' | 'redes' | 'publicar' | 'cuenta'
+export type SectionId = 'negocio' | 'imagenes' | 'servicios' | 'catalogo' | 'pagina' | 'testimonios' | 'redes' | 'publicar' | 'cuenta'
 
 const ALL: SectionId[] = ['negocio', 'imagenes', 'servicios', 'catalogo', 'testimonios', 'redes', 'publicar', 'cuenta']
-const UNUSED: Record<string, SectionId[]> = { portfolio: ['servicios', 'testimonios'] }
+const UNUSED: Record<string, SectionId[]> = { portfolio: ['servicios', 'testimonios'], restaurante: ['servicios', 'testimonios'] }
 
 // Templates cuyo contrato no tiene logo ni galería: solo la imagen principal, y esa sí se publica.
 export const mainImageOnly = (template: string | null | undefined) => template === 'portfolio' || template === 'profesional'
@@ -11,7 +11,10 @@ export const mainImageOnly = (template: string | null | undefined) => template =
 export const COMMON_SECTIONS: SectionId[] = ALL.filter((s) => s !== 'catalogo' && !Object.values(UNUSED).some((hidden) => hidden.includes(s)))
 
 // Template ausente o desconocido = landing (los sitios existentes no tienen la columna todavía).
-export const sectionsFor = (template: string | null | undefined): SectionId[] => {
+export const sectionsFor = (template: string | null | undefined, plan?: string | null): SectionId[] => {
   const hidden = template && Object.hasOwn(UNUSED, template) ? UNUSED[template] : []
-  return ALL.filter((s) => !hidden.includes(s))
+  const shown = ALL.filter((s) => !hidden.includes(s))
+  // La «Página propia» es de Negocio+ y va después del menú.
+  if (template === 'restaurante' && plan === 'negocio') shown.splice(shown.indexOf('catalogo') + 1, 0, 'pagina')
+  return shown
 }

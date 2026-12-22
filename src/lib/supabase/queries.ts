@@ -24,7 +24,7 @@ export async function getSiteConfig(siteId: string): Promise<SiteConfig | null> 
 // Un upsert falla para el cliente aunque la fila exista, porque Postgres comprueba antes la regla de alta.
 export async function upsertSiteConfig(
   siteId: string,
-  values: Partial<Omit<SiteConfig, 'id' | 'site_id' | 'created_at' | 'template'>>
+  values: Partial<Omit<SiteConfig, 'id' | 'site_id' | 'created_at' | 'template' | 'plan'>>
 ): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { data, error } = await supabase
