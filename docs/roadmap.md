@@ -15,10 +15,9 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 - [x] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
 
 ## Ahora
-(nada en curso; lo siguiente es R7, cuando la persona lo pida)
+- [ ] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · `odd/tasks/panel-multi-template.md` (parte 3, T12-T14) · listo cuando: publicación real en un sitio de prueba y `npm run test` y `test:db` en verde
 
 ## Siguiente
-- [ ] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · depende de: R6 · listo cuando: lo mismo que R6 con un sitio restaurante
 - [ ] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y el panel avisa de sus límites · origen: persona · depende de: R5 · listo cuando: un sitio Catálogo con más de 20 productos recibe el aviso y el cliente no puede cambiarse el plan
 
 ## Después
