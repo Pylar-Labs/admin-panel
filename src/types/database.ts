@@ -16,6 +16,9 @@ export type SectionTitles = Partial<Record<SectionKey, { title?: string; subtitl
 
 export type SiteTemplate = 'landing' | 'portfolio' | 'profesional' | 'restaurante'
 
+export type Credential = { title: string; place?: string; period?: string }
+export type SitePages = { services?: boolean; about?: boolean; contact?: boolean }
+
 export interface SiteConfig {
   id: string
   site_id: string
@@ -55,6 +58,12 @@ export interface SiteConfig {
   template: SiteTemplate
   profession: string | null
   cv_url: string | null
+  // Template profesional (la especialidad va en `profession`)
+  hero_image_alt: string | null
+  about_education: Credential[]
+  about_experience: Credential[]
+  calcom_url: string | null
+  pages: SitePages
 }
 
 export interface GalleryImage {
