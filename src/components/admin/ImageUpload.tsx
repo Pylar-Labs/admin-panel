@@ -5,11 +5,12 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { Loader2, Upload, X } from 'lucide-react'
 import { cn, saveErrorMessage } from '@/lib/utils'
+import { uniquePath } from '@/lib/storage'
 import Image from 'next/image'
 
 interface ImageUploadProps {
   bucket: string
-  path: string
+  path: string // base `<site_id>/…`: cada subida le agrega un sufijo único
   currentUrl: string | null
   label: string
   onUpload: (url: string) => void
@@ -30,11 +31,12 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload }: Image
 
     try {
       const supabase = createClient()
-      const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true })
+      const target = uniquePath(path, file.name)
+      const { error } = await supabase.storage.from(bucket).upload(target, file, { upsert: false })
       if (error) throw error
 
-      const { data } = supabase.storage.from(bucket).getPublicUrl(path)
-      onUpload(`${data.publicUrl}?t=${Date.now()}`)
+      const { data } = supabase.storage.from(bucket).getPublicUrl(target)
+      onUpload(data.publicUrl)
     } catch (e) {
       toast.error(saveErrorMessage((e as { message?: string }).message))
     } finally {

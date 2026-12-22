@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { upsertSiteConfig, getGallery, addGalleryImage, deleteGalleryImage } from '@/lib/supabase/queries'
 import { createClient } from '@/lib/supabase/client'
 import { saveErrorMessage } from '@/lib/utils'
-import { removedMainImages, safeFileName, storagePathFromUrl } from '@/lib/storage'
+import { removedMainImages, saveThenRemove, uniquePath } from '@/lib/storage'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
@@ -49,22 +49,22 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   // Borra el archivo del bucket al quitar una imagen. Mejor esfuerzo y SIEMPRE después de quitar la referencia de la base:
   // si falla, queda un archivo suelto (como antes), nunca una referencia a un archivo que no existe. Solo borra dentro de la
   // carpeta del sitio. (Las fotos del catálogo y la imagen principal de portfolio y profesional no se borran: van en lo publicado.)
-  async function removeFile(url: string | null | undefined) {
-    const path = storagePathFromUrl(url, 'images', siteId)
-    if (path) await createClient().storage.from('images').remove([path])
-  }
+  const removeFile = (path: string) => createClient().storage.from('images').remove([path])
 
   function handleSaveMain(e: React.FormEvent) {
     e.preventDefault()
     startTransition(async () => {
-      const { error } = await upsertSiteConfig(siteId, {
-        hero_image_url: heroUrl,
-        ...(onlyMain ? {} : { logo_url: logoUrl }),
-        ...(professional ? { hero_image_alt: heroAlt.trim() ? heroAlt : null } : {}),
-      })
+      // El archivo se borra recién con la referencia ya quitada de la base (el «×» solo vacía la pantalla).
+      const error = await saveThenRemove(
+        () => upsertSiteConfig(siteId, {
+          hero_image_url: heroUrl,
+          ...(onlyMain ? {} : { logo_url: logoUrl }),
+          ...(professional ? { hero_image_alt: heroAlt.trim() ? heroAlt : null } : {}),
+        }),
+        removedMainImages(onlyMain, { logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl }),
+        siteId, removeFile
+      )
       if (error) { toast.error(saveErrorMessage(error)); return }
-      // El archivo se borra recién ahora, con la referencia ya quitada de la base (el «×» solo vacía la pantalla).
-      for (const url of removedMainImages(onlyMain,{ logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl })) await removeFile(url)
       setSavedLogo(logoUrl)
       setSavedHero(heroUrl)
       setSaved(true)
@@ -79,12 +79,11 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
     const supabase = createClient()
     const results = await Promise.all(
       Array.from(files).map(async (file) => {
-        // El nombre se sanea: el almacenamiento rechaza claves con ñ, acentos y símbolos (InvalidKey).
-        const path = `${siteId}/gallery/${Date.now()}-${safeFileName(file.name)}`
-        const { error: upErr } = await supabase.storage.from('images').upload(path, file, { upsert: true })
+        const path = uniquePath(`${siteId}/gallery/foto`, file.name)
+        const { error: upErr } = await supabase.storage.from('images').upload(path, file, { upsert: false })
         if (upErr) return null
         const { data } = supabase.storage.from('images').getPublicUrl(path)
-        return `${data.publicUrl}?t=${Date.now()}`
+        return data.publicUrl
       })
     )
     const urls = results.filter(Boolean) as string[]
@@ -105,9 +104,8 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   function handleDelete(id: string) {
     const url = gallery.find((g) => g.id === id)?.image_url
     startTransition(async () => {
-      const { error } = await deleteGalleryImage(id)
+      const error = await saveThenRemove(() => deleteGalleryImage(id), [url], siteId, removeFile)
       if (error) { toast.error('Error al eliminar.'); return }
-      await removeFile(url)
       toast.success('Imagen eliminada')
       setConfirmId(null)
       load()

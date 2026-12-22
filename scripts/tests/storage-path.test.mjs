@@ -1,7 +1,8 @@
 // Pulidos de la 003: la ruta de un archivo del bucket sale de su URL pública, para borrarlo cuando se quita la imagen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { storagePathFromUrl, safeFileName, removedMainImages } from '../../src/lib/storage.ts'
+import { readFileSync, readdirSync } from 'node:fs'
+import { storagePathFromUrl, safeFileName, removedMainImages, uniquePath, saveThenRemove } from '../../src/lib/storage.ts'
 
 test('al quitar logo o imagen principal: landing borra sus archivos; portfolio no (la web publicada los usa)', () => {
   const saved = { logo: 'logo-url', hero: 'hero-url' }
@@ -76,4 +77,42 @@ test('safeFileName: el resultado solo tiene caracteres que el almacenamiento ace
   for (const n of ['foto niño.png', '😀 ñandú #1?.jpeg', 'a/b\\c.png', 'ÁÉÍÓÚ Ü.png']) {
     assert.match(safeFileName(n), /^[A-Za-z0-9._-]+$/, n)
   }
+})
+
+// S11: elegir una foto nunca pisa un archivo que ya puede estar publicado.
+test('S11: cada subida va a una ruta nueva dentro de la carpeta del sitio', () => {
+  const [a, b] = [uniquePath('sitio-a/hero', 'mi foto ñ.png'), uniquePath('sitio-a/hero', 'mi foto ñ.png')]
+  assert.notEqual(a, b)
+  assert.match(a, /^sitio-a\/hero-[0-9a-f-]{36}-mi-foto-n\.png$/)
+})
+
+test('S11: ninguna subida del panel reemplaza archivos y todas usan ruta nueva', () => {
+  const src = new URL('../../src/', import.meta.url)
+  const uploads = readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.tsx'))
+    .flatMap((f) => readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').split('\n').filter((l) => l.includes('.upload(')).map((l) => [f, l]))
+  assert.equal(uploads.length, 2, 'ImageUpload (principal, logo, catálogo) y galería')
+  for (const [file, line] of uploads) assert.match(line, /upsert: false/, file)
+  for (const [file] of uploads) assert.match(readFileSync(new URL(file.replaceAll('\\', '/'), src), 'utf8'), /uniquePath\(/, file)
+})
+
+test('S11: en landing, reemplazar logo o imagen principal borra el anterior; en lo publicado, nunca', () => {
+  const saved = { logo: 'logo-1', hero: 'hero-1' }
+  const next = { logo: 'logo-2', hero: 'hero-2' }
+  assert.deepEqual(removedMainImages(false, saved, next), ['logo-1', 'hero-1'])
+  assert.deepEqual(removedMainImages(true, saved, next), [])
+})
+
+test('S11: el anterior se borra solo tras guardar bien y solo dentro de la carpeta del sitio', async () => {
+  const urls = [`${BASE}/sitio-a/logo`, `${BASE}/sitio-b/hero`, 'https://example.com/x.png']
+  const run = async (error) => {
+    const calls = []
+    const result = await saveThenRemove(async () => { calls.push('save'); return { error } }, urls, 'sitio-a', async (path) => calls.push(path))
+    return [result, calls]
+  }
+  assert.deepEqual(await run(null), [null, ['save', 'sitio-a/logo']])
+  assert.deepEqual(await run('falló'), ['falló', ['save']])
+})
+
+test('S11: no se borra un archivo que sigue en uso', () => {
+  assert.deepEqual(removedMainImages(false, { logo: 'X', hero: 'X' }, { logo: 'X', hero: 'Y' }), [])
 })
