@@ -9,6 +9,7 @@ import { dirname } from 'node:path'
 export const TEMPLATES = {
   landing: { dir: 'template-landing', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts', 'lib/icons.ts'] },
   portfolio: { dir: 'template-portfolio', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts'] },
+  profesional: { dir: 'template-profesional', vendor: ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts', 'lib/icons.ts'] },
 }
 const root = (t) => new URL(`../../${TEMPLATES[t].dir}/`, import.meta.url)
 const CONTRACT_DIR = new URL('../src/lib/contract/', import.meta.url)

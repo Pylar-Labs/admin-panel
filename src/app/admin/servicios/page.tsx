@@ -18,15 +18,16 @@ import { SaveButton } from '@/components/admin/SaveButton'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { CONTRACT } from '@/lib/contract/contract.generated'
+import { contractFor } from '@/lib/contract/for-template'
 import { isOverMaxItems } from '@/lib/contract/limits'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
-import type { Service } from '@/types/database'
+import type { Service, SiteTemplate } from '@/types/database'
 
 const EMPTY_FORM = { title: '', description: '', order: 0, icon: '' }
-const L = CONTRACT.limits
 
-function ServiciosEditor() {
+function ServiciosEditor({ template }: { template: SiteTemplate }) {
+  const CONTRACT = contractFor(template)
+  const L = CONTRACT.limits
   const { siteId } = useUser()
   const [items, setItems] = useState<Service[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -144,10 +145,10 @@ function ServiciosEditor() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                  <button onClick={() => openEdit(item)} className="text-zinc-400 hover:text-zinc-700">
+                  <button onClick={() => openEdit(item)} aria-label={`Editar ${item.title ?? 'servicio'}`} className="text-zinc-400 hover:text-zinc-700">
                     <Pencil size={15} />
                   </button>
-                  <button onClick={() => setConfirmId(item.id)} className="text-zinc-400 hover:text-red-600">
+                  <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.title ?? 'servicio'}`} className="text-zinc-400 hover:text-red-600">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -210,7 +211,7 @@ function ServiciosEditor() {
 export default function ServiciosPage() {
   return (
     <SiteConfigGate>
-      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('servicios') ? <ServiciosEditor /> : <SectionNotUsed />)}
+      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('servicios') ? <ServiciosEditor template={config?.template ?? 'landing'} /> : <SectionNotUsed />)}
     </SiteConfigGate>
   )
 }

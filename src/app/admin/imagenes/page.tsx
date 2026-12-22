@@ -15,12 +15,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Separator } from '@/components/ui/separator'
 import { NotPublishedNotice } from '@/components/admin/NotPublishedNotice'
 import { SectionIssues } from '@/components/admin/SectionIssues'
+import { LimitedField } from '@/components/admin/LimitedField'
+import { Label } from '@/components/ui/label'
+import { CONTRACTS } from '@/lib/contract/contract.generated'
+import { mainImageOnly } from '@/lib/sections'
 import { Upload, X } from 'lucide-react'
 import type { GalleryImage, SiteConfig } from '@/types/database'
 
 function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
-  // Portfolio: solo la imagen principal (su contrato no tiene logo ni galería) y esa sí se publica.
-  const portfolio = config?.template === 'portfolio'
+  // Portfolio y profesional: solo la imagen principal (su contrato no tiene logo ni galería) y esa sí se publica.
+  const onlyMain = mainImageOnly(config?.template)
+  const professional = config?.template === 'profesional'
+  const [heroAlt, setHeroAlt] = useState(config?.hero_image_alt ?? '')
   const [logoUrl, setLogoUrl] = useState<string | null>(config?.logo_url ?? null)
   const [heroUrl, setHeroUrl] = useState<string | null>(config?.hero_image_url ?? null)
   // Lo que hay GUARDADO del logo y la imagen principal: sirve para saber, al guardar, si se quitó una y hay que borrar su archivo.
@@ -42,7 +48,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
   // Borra el archivo del bucket al quitar una imagen. Mejor esfuerzo y SIEMPRE después de quitar la referencia de la base:
   // si falla, queda un archivo suelto (como antes), nunca una referencia a un archivo que no existe. Solo borra dentro de la
-  // carpeta del sitio. (Las fotos del catálogo y la imagen principal de portfolio no se borran: van en lo publicado.)
+  // carpeta del sitio. (Las fotos del catálogo y la imagen principal de portfolio y profesional no se borran: van en lo publicado.)
   async function removeFile(url: string | null | undefined) {
     const path = storagePathFromUrl(url, 'images', siteId)
     if (path) await createClient().storage.from('images').remove([path])
@@ -51,10 +57,14 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   function handleSaveMain(e: React.FormEvent) {
     e.preventDefault()
     startTransition(async () => {
-      const { error } = await upsertSiteConfig(siteId, portfolio ? { hero_image_url: heroUrl } : { logo_url: logoUrl, hero_image_url: heroUrl })
+      const { error } = await upsertSiteConfig(siteId, {
+        hero_image_url: heroUrl,
+        ...(onlyMain ? {} : { logo_url: logoUrl }),
+        ...(professional ? { hero_image_alt: heroAlt.trim() ? heroAlt : null } : {}),
+      })
       if (error) { toast.error(saveErrorMessage(error)); return }
       // El archivo se borra recién ahora, con la referencia ya quitada de la base (el «×» solo vacía la pantalla).
-      for (const url of removedMainImages(portfolio, { logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl })) await removeFile(url)
+      for (const url of removedMainImages(onlyMain,{ logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl })) await removeFile(url)
       setSavedLogo(logoUrl)
       setSavedHero(heroUrl)
       setSaved(true)
@@ -108,13 +118,13 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
     <div className="max-w-2xl space-y-8">
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">Imágenes</h1>
-        <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Imagen principal de tu web.' : 'Logo, imagen principal y galería de fotos.'}</p>
+        <p className="mt-1 text-sm text-zinc-500">{professional ? 'Tu foto profesional.' : onlyMain ? 'Imagen principal de tu web.' : 'Logo, imagen principal y galería de fotos.'}</p>
       </div>
 
       <SectionIssues section="imagenes" refreshKey={saved} />
 
       <form onSubmit={handleSaveMain} className="space-y-6">
-        {!portfolio && (
+        {!onlyMain && (
         <Card>
           <CardHeader><CardTitle className="text-base">Logo</CardTitle></CardHeader>
           <CardContent className="space-y-2">
@@ -125,17 +135,24 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         )}
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Imagen principal (hero)</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : 'Imagen principal (hero)'}</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {!portfolio && <NotPublishedNotice />}
-            <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label="Subir imagen principal" />
+            {!onlyMain && <NotPublishedNotice />}
+            <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label={professional ? 'Subir foto' : 'Subir imagen principal'} />
+            {professional && (
+              <div className="space-y-2 pt-2">
+                <Label htmlFor="hero_alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
+                <LimitedField id="hero_alt" value={heroAlt} onChange={setHeroAlt} limit={CONTRACTS.profesional.limits['hero.photo.alt']} placeholder="Ej: Retrato de Ana Pérez en su consultorio" />
+                <p className="text-xs text-zinc-500">Describe la foto para quien no puede verla.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
         <SaveButton isPending={isPending} saved={saved} />
       </form>
 
-      {!portfolio && (
+      {!onlyMain && (
       <>
       <Separator />
 

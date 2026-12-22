@@ -61,6 +61,15 @@ test('el contrato de portfolio sale sin íconos y con su versión', () => {
   assert.equal(c.maxItems.services, undefined)
 })
 
+test('el contrato de profesional sale con sus listas, íconos y versión', () => {
+  const c = buildContract('profesional')
+  assert.equal(c.version, '1.0')
+  assert.ok(c.icons.length > 0)
+  assert.equal(c.maxItems['about.education'], 8)
+  assert.equal(c.maxItems['about.experience'], 8)
+  assert.deepEqual(c.limits['services[].description'], { max: 1500, singleLine: false })
+})
+
 // ── Spec 002 (RF-5, RF-14): validador copiado del template ──────────────────
 
 const VENDOR_FILES = Object.entries(TEMPLATES).flatMap(([t, { vendor }]) => vendor.map((f) => `${t}/${f}`))

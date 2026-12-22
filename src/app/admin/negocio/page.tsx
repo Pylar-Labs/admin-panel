@@ -5,7 +5,11 @@ import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import { upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
-import { contractFor } from '@/hooks/useSiteTemplate'
+import { contractFor } from '@/lib/contract/for-template'
+import { CONTRACTS } from '@/lib/contract/contract.generated'
+import { needsCalcomUrl, professionalColumns, professionalForm } from '@/lib/professional'
+import { CredentialList } from '@/components/admin/CredentialList'
+import { Switch } from '@/components/ui/switch'
 import { isOverMaxItems, isValidWhatsapp, needsFullUrl } from '@/lib/contract/limits'
 import { anchorsFor } from '@/lib/publish/locate-errors'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
@@ -47,6 +51,12 @@ const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: 'services', label: 'Servicios' },
   { key: 'products', label: 'Productos' },
   { key: 'testimonials', label: 'Testimonios' },
+  { key: 'contact', label: 'Contacto' },
+]
+
+const PAGES: { key: 'services' | 'about' | 'contact'; label: string }[] = [
+  { key: 'services', label: 'Servicios' },
+  { key: 'about', label: 'Sobre mí' },
   { key: 'contact', label: 'Contacto' },
 ]
 
@@ -111,8 +121,11 @@ function ButtonFields({
 function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
   const template = config?.template ?? 'landing'
   const portfolio = template === 'portfolio'
+  const professional = template === 'profesional'
+  const P = CONTRACTS.profesional // campos que solo tiene el contrato profesional
   const CONTRACT = contractFor(template)
   const L = CONTRACT.limits
+  const [pro, setPro] = useState(() => professionalForm(config))
   // Portfolio no tiene secciones de servicios ni testimonios; el catálogo se llama «Proyectos».
   const sections = SECTIONS.filter((s) => !portfolio || s.key === 'products' || s.key === 'contact').map((s) => (portfolio && s.key === 'products' ? { ...s, label: 'Proyectos' } : s))
   const targets = anchorsFor(template)
@@ -172,8 +185,11 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
     startTransition(async () => {
       const { error } = await upsertSiteConfig(siteId, {
         ...fields,
-        // Solo portfolio: en landing estas columnas no se envían.
+        // Columnas propias de cada template: a los demás no se les envían.
         ...(portfolio ? { profession: pf.profession, cv_url: nullIfEmpty(pf.cv_url.trim()) } : {}),
+        ...(professional ? professionalColumns(pro) : {}),
+        // La web profesional arma el mapa con la dirección y no tiene horarios: `undefined` no viaja a la base.
+        map_embed_url: professional ? undefined : fields.map_embed_url,
         about_title: nullIfEmpty(fields.about_title),
         about_body: nullIfEmpty(fields.about_body),
         hero_cta_primary_label: nullIfEmpty(fields.hero_cta_primary_label),
@@ -183,7 +199,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         about_stats: stats.filter((s) => s.value.trim() || s.label.trim()),
         about_highlights: highlights.filter((h) => h.trim()),
         section_titles,
-        hours,
+        hours: professional ? undefined : hours,
       })
       if (error) { toast.error(saveErrorMessage(error)); return }
       setSaved(true)
@@ -211,6 +227,12 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               <Label htmlFor="business_name">Nombre del negocio</Label>
               <LimitedField id="business_name" value={fields.business_name} onChange={setText('business_name')} limit={L['name']} placeholder="Ej: La Esquina" />
             </div>
+            {professional && (
+              <div className="space-y-2">
+                <Label htmlFor="specialty">Especialidad (obligatoria para publicar)</Label>
+                <LimitedField id="specialty" value={pro.profession} onChange={(v) => setPro((p) => ({ ...p, profession: v }))} limit={P.limits.specialty} placeholder="Ej: Kinesiología deportiva" />
+              </div>
+            )}
             {portfolio && (
               <>
                 <div className="space-y-2">
@@ -260,7 +282,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               title="Botón principal"
               required
               labelLimit={L['hero.ctaPrimary.label']}
-              targets={targets} flagInvalidAnchor={portfolio}
+              targets={targets} flagInvalidAnchor={portfolio || professional}
               label={fields.hero_cta_primary_label}
               href={fields.hero_cta_primary_href}
               onChange={(l, h) => setFields((p) => ({ ...p, hero_cta_primary_label: l, hero_cta_primary_href: h }))}
@@ -268,7 +290,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             <ButtonFields
               title="Botón secundario (opcional)"
               labelLimit={L['hero.ctaPrimary.label']}
-              targets={targets} flagInvalidAnchor={portfolio}
+              targets={targets} flagInvalidAnchor={portfolio || professional}
               label={fields.hero_cta_secondary_label}
               href={fields.hero_cta_secondary_href}
               onChange={(l, h) => setFields((p) => ({ ...p, hero_cta_secondary_label: l, hero_cta_secondary_href: h }))}
@@ -277,7 +299,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Quiénes somos</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{professional ? 'Sobre mí' : 'Quiénes somos'}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="about_title">Título</Label>
@@ -287,6 +309,21 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               <Label htmlFor="about_body">Texto</Label>
               <LimitedField id="about_body" multiline rows={4} value={fields.about_body} onChange={setText('about_body')} limit={L['about.body']} />
             </div>
+
+            {professional && (
+              <>
+                <CredentialList
+                  legend="Formación" noun="formación" max={P.maxItems['about.education']}
+                  items={pro.education} onChange={(education) => setPro((p) => ({ ...p, education }))}
+                  limits={{ title: P.limits['about.education[].title'], place: P.limits['about.education[].place'], period: P.limits['about.education[].period'] }}
+                />
+                <CredentialList
+                  legend="Experiencia" noun="experiencia" max={P.maxItems['about.experience']}
+                  items={pro.experience} onChange={(experience) => setPro((p) => ({ ...p, experience }))}
+                  limits={{ title: P.limits['about.experience[].title'], place: P.limits['about.experience[].place'], period: P.limits['about.experience[].period'] }}
+                />
+              </>
+            )}
 
             <div className="space-y-2">
               <Label>Cifras (opcional, hasta {CONTRACT.maxItems['about.stats']})</Label>
@@ -355,14 +392,46 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               <Label htmlFor="address">Dirección</Label>
               <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={L['contact.address']} placeholder="Calle 123, Ciudad" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="map_embed_url">URL del mapa de Google Maps</Label>
-              <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
-              <NotPublishedNotice />
-            </div>
+            {professional ? (
+              <p className="text-xs text-zinc-500">Con la dirección, tu web muestra el mapa. Sin dirección no hay mapa.</p>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="map_embed_url">URL del mapa de Google Maps</Label>
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
+                <NotPublishedNotice />
+              </div>
+            )}
           </CardContent>
         </Card>
 
+        {professional && (
+          <>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Turnos online</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                <Label htmlFor="calcom_url">Enlace de turnos de Cal.com (opcional)</Label>
+                <LimitedField id="calcom_url" value={pro.calcom_url} onChange={(v) => setPro((p) => ({ ...p, calcom_url: v }))} limit={P.limits['booking.calcomUrl']} placeholder="https://cal.com/tu-nombre/consulta" />
+                {needsCalcomUrl(pro.calcom_url) && <p className="text-xs text-destructive">Tiene que ser una dirección de Cal.com, como https://cal.com/tu-nombre. Se guarda igual, pero hace falta corregirla para publicar.</p>}
+                <p className="text-xs text-zinc-500">Pegá el enlace de tu página de reservas. Si lo dejás vacío, tu web no muestra turnos.</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="text-base">Páginas propias</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-zinc-500">Activá las secciones que quieras en una página aparte. Las demás quedan en Inicio. La página «Sobre mí» necesita título y texto.</p>
+                {PAGES.map(({ key, label }) => (
+                  <div key={key} className="flex items-center justify-between gap-4">
+                    <Label htmlFor={`page-${key}`}>{label} en página propia</Label>
+                    <Switch id={`page-${key}`} checked={pro.pages[key]} onCheckedChange={(v) => setPro((p) => ({ ...p, pages: { ...p.pages, [key]: v } }))} />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {!professional && (
         <Card>
           <CardHeader><CardTitle className="text-base">Horarios de atención</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -380,6 +449,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             ))}
           </CardContent>
         </Card>
+        )}
 
         <Card>
           <CardHeader><CardTitle className="text-base">Títulos de las secciones (opcional)</CardTitle></CardHeader>

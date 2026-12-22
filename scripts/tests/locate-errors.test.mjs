@@ -5,6 +5,7 @@ import { locateErrors, errorsForSection, anchorsFor } from '../../src/lib/publis
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
 import { validateSite } from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
+import * as profesional from '../../src/lib/contract/vendor/profesional/content/site.schema.ts'
 
 const err = (path, code, extra = {}) => ({ path, code, message: `msg ${path}`, ...extra })
 const prod = (id, extra = {}) => ({ id, name: `Producto ${id}`, description: 'd', image: 'https://x/p.png', price: 10, ...extra })
@@ -122,4 +123,32 @@ test('portfolio: los destinos que ofrece la pantalla son exactamente los que adm
   assert.deepEqual([...offered].sort(), [...anchorError('#zzz').expected].sort())
   for (const href of offered) assert.equal(anchorError(href), undefined, href)
   assert.deepEqual(anchorsFor(null).map(([href]) => href), ['#inicio', '#nosotros', '#servicios', '#contacto', '#productos', '#testimonios'])
+})
+
+test('profesional: los destinos que ofrece la pantalla son exactamente los que admite su validador', () => {
+  // Con todo cargado, el validador admite todas las secciones.
+  const site = (href) => ({ about: {}, products: [{}], testimonials: [{}], hero: { ctaPrimary: { href } } })
+  const anchorError = (href) => profesional.validateSite(site(href)).errors.find((e) => e.code === 'unknown_anchor')
+  const offered = anchorsFor('profesional').map(([href]) => href)
+  assert.deepEqual(offered, ['#inicio', '#servicios', '#sobre-mi', '#productos', '#testimonios', '#contacto'])
+  assert.deepEqual([...offered].sort(), [...anchorError('#zzz').expected].sort())
+})
+
+const PROFESSIONAL_OWN = [
+  'specialty', 'hero.photo.src', 'hero.photo.alt',
+  'about.education[0].title', 'about.education[0].place', 'about.education[0].period',
+  'about.experience[0].title', 'about.experience[0].place', 'about.experience[0].period',
+  'booking.calcomUrl', 'pages.services', 'pages.about', 'pages.contact',
+]
+
+test('profesional: cada ruta propia tiene su campo en el panel', () => {
+  const located = locateErrors(PROFESSIONAL_OWN.map((path) => err(path, 'empty')), {}, {}, 'profesional')
+  // Sin campo propio, `field` sería la ruta cruda.
+  for (const e of located) assert.notEqual(e.locations[0].field, e.path, e.path)
+})
+
+test('profesional: la sección se llama «Sobre mí»', () => {
+  const paths = ['about', 'about.title', 'about.body', 'about.stats[0].value', 'about.highlights[0]']
+  const located = locateErrors(paths.map((path) => err(path, 'empty')), {}, {}, 'profesional')
+  assert.deepEqual(located.map((l) => l.locations[0].field), ['Sobre mí', 'Título de «Sobre mí»', 'Texto de «Sobre mí»', 'Cifras de «Sobre mí»', 'Destacados de «Sobre mí»'])
 })

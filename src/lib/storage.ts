@@ -26,10 +26,10 @@ export function storagePathFromUrl(url: string | null | undefined, bucket: strin
 
 type MainImages = { logo: string | null; hero: string | null }
 
-// Archivos a borrar tras guardar el logo y la imagen principal: los que se quitaron. En portfolio, ninguno: la imagen
-// principal va en lo publicado (como las fotos del catálogo) y borrarla rompería la web hasta volver a publicar.
-export function removedMainImages(portfolio: boolean, saved: MainImages, next: MainImages): string[] {
-  if (portfolio) return []
+// Archivos a borrar tras guardar el logo y la imagen principal: los que se quitaron. Si la imagen principal va en lo
+// publicado (portfolio y profesional), ninguno: borrarla rompería la web hasta volver a publicar.
+export function removedMainImages(published: boolean, saved: MainImages, next: MainImages): string[] {
+  if (published) return []
   return [!next.logo && saved.logo, !next.hero && saved.hero].filter((url): url is string => !!url)
 }
 

@@ -10,7 +10,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   negocio: 'Mi negocio', servicios: 'Servicios', catalogo: 'Catálogo', testimonios: 'Testimonios', imagenes: 'Imágenes', redes: 'Redes sociales',
 }
 
-// Destinos internos que puede elegir un botón del inicio. Portfolio: exactamente los que admite su contrato.
+// Destinos internos que puede elegir un botón del inicio. Portfolio y profesional: exactamente los que admite su contrato.
 const ANCHORS: [string, string][] = [
   ['#inicio', 'Inicio'],
   ['#nosotros', 'Quiénes somos'],
@@ -20,7 +20,16 @@ const ANCHORS: [string, string][] = [
   ['#testimonios', 'Testimonios (si cargaste testimonios)'],
 ]
 const PORTFOLIO_ANCHORS: [string, string][] = [['#inicio', 'Inicio'], ['#sobre-mi', 'Sobre mí'], ['#proyectos', 'Proyectos'], ['#contacto', 'Contacto']]
-export const anchorsFor = (template: string | null | undefined) => (template === 'portfolio' ? PORTFOLIO_ANCHORS : ANCHORS)
+const PROFESSIONAL_ANCHORS: [string, string][] = [
+  ['#inicio', 'Inicio'],
+  ['#servicios', 'Servicios'],
+  ['#sobre-mi', 'Sobre mí'],
+  ['#productos', 'Productos (si cargaste productos)'],
+  ['#testimonios', 'Testimonios (si cargaste testimonios)'],
+  ['#contacto', 'Contacto'],
+]
+export const anchorsFor = (template: string | null | undefined) =>
+  template === 'portfolio' ? PORTFOLIO_ANCHORS : template === 'profesional' ? PROFESSIONAL_ANCHORS : ANCHORS
 
 // Ruta sin índices (`products[2].price` → `products[].price`) → sección y campo del panel.
 const N = 'negocio'
@@ -53,6 +62,20 @@ const PORTFOLIO_FIELDS: typeof FIELDS = {
   products: ['catalogo', 'Lista de proyectos'], 'products[]': ['catalogo', 'Proyecto'], 'products[].link': ['catalogo', 'Enlace'],
   ...Object.fromEntries(Object.entries(FIELDS).filter(([path]) => path.startsWith('productGridConfig')).map(([path]) => [path, ['catalogo', 'Ajustes de proyectos']])),
 }
+// Profesional: los de la landing y los que solo él tiene.
+const PROFESSIONAL_FIELDS: typeof FIELDS = {
+  ...FIELDS,
+  // La sección «Quiénes somos» de la landing aquí se llama «Sobre mí».
+  ...Object.fromEntries(Object.entries(FIELDS).filter(([path]) => path === 'about' || path.startsWith('about.')).map(([path, [section, field]]) => [path, [section, field.replace('Quiénes somos', 'Sobre mí')]])),
+  specialty: [N, 'Especialidad'],
+  'hero.photo': ['imagenes', 'Foto profesional'], 'hero.photo.src': ['imagenes', 'Foto profesional'], 'hero.photo.alt': ['imagenes', 'Texto alternativo de la foto'],
+  'about.education': [N, 'Formación'], 'about.education[]': [N, 'Formación'], 'about.education[].title': [N, 'Formación'],
+  'about.education[].place': [N, 'Formación'], 'about.education[].period': [N, 'Formación'],
+  'about.experience': [N, 'Experiencia'], 'about.experience[]': [N, 'Experiencia'], 'about.experience[].title': [N, 'Experiencia'],
+  'about.experience[].place': [N, 'Experiencia'], 'about.experience[].period': [N, 'Experiencia'],
+  booking: [N, 'Enlace de turnos (Cal.com)'], 'booking.calcomUrl': [N, 'Enlace de turnos (Cal.com)'],
+  pages: [N, 'Páginas propias'], 'pages.services': [N, 'Páginas propias'], 'pages.about': [N, 'Páginas propias'], 'pages.contact': [N, 'Páginas propias'],
+}
 const SECTION_TITLES: [Section, string] = [N, 'Títulos de las secciones']
 const LISTS: Record<string, string> = { services: 'title', testimonials: 'name', products: 'name' }
 
@@ -63,7 +86,7 @@ const normCategory = (c: unknown) => (typeof c === 'string' ? c.trim().toLowerCa
 
 export function locateErrors(errors: ContractError[], data: unknown, sources: Record<string, Source>, template?: string | null): LocatedError[] {
   const portfolio = template === 'portfolio'
-  const fields = portfolio ? PORTFOLIO_FIELDS : FIELDS
+  const fields = portfolio ? PORTFOLIO_FIELDS : template === 'profesional' ? PROFESSIONAL_FIELDS : FIELDS
   const root = asObj(data)
   const products = listOf(root, 'products')
 
@@ -111,6 +134,10 @@ export function locateErrors(errors: ContractError[], data: unknown, sources: Re
         locations = [plain(e.path), ...(target ? [{ section: target.section, field: target.section !== 'catalogo' ? 'Testimonios' : portfolio ? 'Proyectos' : 'Productos' }] : [])]
         break
       }
+      case 'required':
+        // La página de Sobre mí exige contenido: se corrige desactivándola o completando la sección.
+        locations = e.path === 'pages.about' ? [plain(e.path), plain('about')] : [plain(e.path)]
+        break
       default:
         locations = [plain(e.path)]
     }

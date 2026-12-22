@@ -5,9 +5,10 @@ import { publishSite, retryDeploy, getPublishStatus, resolveContract, sectionIss
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
 import * as landing from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
+import * as profesional from '../../src/lib/contract/vendor/profesional/content/site.schema.ts'
 
 // index.ts importa sin extensión (no corre en node --test): mismo mapa a mano.
-const VALIDATORS = { landing, portfolio }
+const VALIDATORS = { landing, portfolio, profesional }
 const { validateSite } = VALIDATORS.landing
 
 const T0 = Date.parse('2026-11-25T12:00:00.000Z')
@@ -42,6 +43,7 @@ function make(over = {}) {
     byTemplate: {
       landing: { schemaVersion: '2.3', validate: (data) => { log('validate'); return validateSite(data) } },
       portfolio: { schemaVersion: VALIDATORS.portfolio.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.portfolio.validateSite(data) } },
+      profesional: { schemaVersion: VALIDATORS.profesional.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.profesional.validateSite(data) } },
     },
     ensureRow: async () => log('ensureRow'),
     acquire: async (_site, nowIso, cutoffIso) => {
@@ -370,7 +372,7 @@ test('S2: portfolio con la web en otra versión (2.3) bloquea con version_mismat
 })
 
 test('S2: template desconocido no publica (unavailable) y restaura', async () => {
-  const m = make({ webVersion: '1.0', rows: portfolioRows({ template: 'profesional' }) })
+  const m = make({ webVersion: '1.0', rows: portfolioRows({ template: 'restaurante' }) })
   assert.equal((await publish(m)).status, 'unavailable')
   assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion') && m.state.calls.includes('restore'))
 })
@@ -380,7 +382,7 @@ test('S2: resolveContract elige por template: portfolio el suyo, ausente o nulo 
   assert.equal(resolveContract(deps, 'portfolio'), deps.byTemplate.portfolio)
   assert.equal(resolveContract(deps, undefined), deps.byTemplate.landing)
   assert.equal(resolveContract(deps, null), deps.byTemplate.landing)
-  for (const unknown of ['profesional', 'toString']) assert.throws(() => resolveContract(deps, unknown), /Template sin contrato/)
+  for (const unknown of ['restaurante', 'toString']) assert.throws(() => resolveContract(deps, unknown), /Template sin contrato/)
 })
 
 test('S2: un portfolio válido no da errores con su contrato, y sí con el de landing', () => {
@@ -441,4 +443,74 @@ test('S6: al confirmar se registra por qué no se pudo consultar o por qué fall
   broken.state.deployment = { state: 'ERROR' }
   await getPublishStatus('s', broken.deps)
   assert.equal(lines()[2], '[confirmar] site=s deploy_failed: Vercel devolvió ERROR, commit=abc123')
+})
+
+// panel-multi-template S8: profesional = landing + especialidad, foto, formación/experiencia, turnos y páginas propias.
+const professionalColumns = {
+  profession: 'Kinesiología', hero_image_url: 'https://x/h.png', hero_image_alt: 'Retrato',
+  about_education: [{ title: 'Licenciatura', place: '', period: '2010' }], about_experience: [{ title: 'Consultorio' }],
+  calcom_url: 'https://cal.com/demo/consulta', pages: { services: true, about: false, contact: false },
+}
+const professionalRows = (config = {}) => {
+  const base = validRows()
+  return { ...base, config: { ...base.config, template: 'profesional', ...professionalColumns, ...config } }
+}
+const professionalData = (config) => buildSiteData(professionalRows(config)).data
+const issues = (config, section) => sectionIssues(make().deps, professionalRows(config), section).map((e) => `${e.path}:${e.locations[0].field}`)
+
+test('S8: sitio profesional publica un archivo válido para su contrato, con specialty y lo de la landing', async () => {
+  const m = make({ webVersion: '1.0', rows: professionalRows() })
+  assert.equal((await publish(m)).status, 'saved')
+  const data = JSON.parse(m.state.lastContent)
+  assert.equal(data.specialty, 'Kinesiología')
+  assert.equal(data.services[0].title, 'Corte')
+  for (const key of ['profession', 'cv']) assert.equal(data[key], undefined)
+  assert.equal(data.hero.image, undefined)
+  assert.equal(VALIDATORS.profesional.validateSite(data).ok, true)
+})
+
+test('S8: hero.photo solo si hay foto; sin texto alternativo el error cae en Imágenes', () => {
+  assert.deepEqual(professionalData().hero.photo, { src: 'https://x/h.png', alt: 'Retrato' })
+  assert.equal(professionalData({ hero_image_url: '' }).hero.photo, undefined)
+  assert.deepEqual(issues({ hero_image_alt: null }, 'imagenes'), ['hero.photo.alt:Texto alternativo de la foto'])
+})
+
+test('S8: formación y experiencia salen sin campos vacíos; vacías no salen; sin título el error cae en Mi negocio', () => {
+  assert.deepEqual(professionalData().about.education, [{ title: 'Licenciatura', period: '2010' }])
+  assert.deepEqual(professionalData().about.experience, [{ title: 'Consultorio' }])
+  const empty = professionalData({ about_education: [], about_experience: [] }).about
+  assert.ok(!('education' in empty) && !('experience' in empty))
+  assert.deepEqual(issues({ about_education: [{ title: '', place: 'UNJu' }], about_experience: [{}] }, 'negocio'), ['about.education[0].title:Formación', 'about.experience[0].title:Experiencia'])
+})
+
+test('S8: booking.calcomUrl solo si hay enlace; uno inválido se ubica', () => {
+  assert.deepEqual(professionalData().booking, { calcomUrl: 'https://cal.com/demo/consulta' })
+  assert.equal(professionalData({ calcom_url: '' }).booking, undefined)
+  assert.deepEqual(issues({ calcom_url: 'https://otro.com/x' }, 'negocio'), ['booking.calcomUrl:Enlace de turnos (Cal.com)'])
+})
+
+test('S8: pages lleva solo lo activado; Sobre mí sin contenido se ubica', () => {
+  assert.deepEqual(professionalData().pages, { services: true })
+  assert.equal(professionalData({ pages: { services: false } }).pages, undefined)
+  const noAbout = professionalRows({ about_title: '', about_body: '', about_education: [], about_experience: [], pages: { about: true } })
+  assert.deepEqual(
+    sectionIssues(make().deps, noAbout, 'negocio').map((e) => [e.path, e.locations.map((l) => `${l.section}:${l.field}`)]),
+    [['pages.about', ['negocio:Páginas propias', 'negocio:Sobre mí']]]
+  )
+})
+
+test('S8: sin las columnas nuevas (migración sin aplicar) igual arma un archivo válido', () => {
+  const base = validRows()
+  const { data } = buildSiteData({ ...base, config: { ...base.config, template: 'profesional', profession: 'Kinesiología' } })
+  for (const key of ['booking', 'pages']) assert.equal(data[key], undefined)
+  assert.equal(data.hero.photo, undefined)
+  assert.equal(VALIDATORS.profesional.validateSite(data).ok, true)
+})
+
+test('S5: landing y portfolio arman lo mismo aunque las columnas de profesional estén cargadas', () => {
+  // Sin las que portfolio también usa: cambiarlas sí cambia su archivo.
+  const columns = Object.fromEntries(Object.entries(professionalColumns).filter(([k]) => k !== 'profession' && k !== 'hero_image_url'))
+  for (const rows of [validRows(), portfolioRows()]) {
+    assert.deepEqual(buildSiteData({ ...rows, config: { ...rows.config, ...columns } }), buildSiteData(rows))
+  }
 })

@@ -15,7 +15,7 @@ import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
-import { contractFor } from '@/hooks/useSiteTemplate'
+import { contractFor } from '@/lib/contract/for-template'
 import { isOverMaxItems, needsFullUrl } from '@/lib/contract/limits'
 import { makeSlug } from '@/lib/slug'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -144,7 +144,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-zinc-900">{portfolio ? 'Proyectos' : 'Catálogo'}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : 'Tus productos o servicios con foto y precio.'}</p>
+          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : template === 'profesional' ? 'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
         <Button onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
@@ -231,8 +231,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               </div>
               <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
                 <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                <button onClick={() => openEdit(item)} className="text-zinc-400 hover:text-zinc-700"><Pencil size={14} /></button>
-                <button onClick={() => setConfirmId(item.id)} className="text-zinc-400 hover:text-red-600"><Trash2 size={14} /></button>
+                <button onClick={() => openEdit(item)} aria-label={`Editar ${item.name ?? noun}`} className="text-zinc-400 hover:text-zinc-700"><Pencil size={14} /></button>
+                <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name ?? noun}`} className="text-zinc-400 hover:text-red-600"><Trash2 size={14} /></button>
               </div>
             </div>
           ))}
@@ -257,7 +257,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-name">Nombre</Label>
-              <LimitedField id="prod-name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} limit={L['products[].name']} placeholder="Ej: Torta de chocolate" required />
+              <LimitedField id="prod-name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} limit={L['products[].name']} placeholder={portfolio ? 'Ej: Identidad visual para una cafetería' : 'Ej: Torta de chocolate'} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-desc">Descripción</Label>
@@ -270,7 +270,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               </div>
               <div className="space-y-2">
                 <Label htmlFor="prod-cat">Categoría</Label>
-                <LimitedField id="prod-cat" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={L['products[].category']} placeholder="Ej: Postres" />
+                <LimitedField id="prod-cat" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={L['products[].category']} placeholder={portfolio ? 'Ej: Diseño de marca' : 'Ej: Postres'} />
                 {catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
               </div>
             </div>
