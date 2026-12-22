@@ -1,5 +1,5 @@
 // Spec 002 (RF-1, RF-2, RF-6 a RF-10): el flujo de publicación con base, GitHub y Vercel falsos.
-import { test } from 'node:test'
+import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { publishSite, retryDeploy, getPublishStatus, resolveContract, sectionIssues, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
@@ -12,6 +12,7 @@ const { validateSite } = VALIDATORS.landing
 
 const T0 = Date.parse('2026-11-25T12:00:00.000Z')
 const MIN = 60_000
+mock.method(console, 'error', () => {}) // los fallos forzados no ensucian la salida
 
 const validRows = () => ({
   config: {
@@ -397,4 +398,47 @@ test('S2/S4: los avisos por sección de un portfolio usan su contrato y sus nomb
   rows.products[0].link = 'no-url'
   assert.deepEqual(fields(rows, 'negocio'), ['Profesión'])
   assert.deepEqual(fields(rows, 'catalogo'), ['Enlace:Boda'])
+})
+
+test('S6: un fallo de publicación se registra en el servidor con su motivo, sin secretos, y el cliente recibe lo de siempre', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const lines = () => log.mock.calls.map((c) => c.arguments.join(' '))
+
+  const read = make()
+  read.deps.github.readSchemaVersion = async () => { throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }) }
+  assert.deepEqual(await publish(read), { status: 'unavailable', message: 'No se pudo publicar. Intentá de nuevo en unos minutos.' })
+  assert.equal(lines()[0], '[publicar] site=s TypeError: fetch failed (ENOTFOUND)')
+
+  const write = make({ failCommit: true })
+  assert.deepEqual(await publish(write), { status: 'deploy_failed', message: MSG_SAVED_NOT_LIVE })
+  assert.equal(lines()[1], '[entregar] site=s Error: 409')
+
+  // `fetch` cita la URL (secreta) cuando no puede interpretarla.
+  const hook = make({ unchanged: true })
+  hook.deps.vercel.trigger = async (url) => { throw new TypeError(`Failed to parse URL from ${url}`) }
+  await publish(hook)
+  assert.equal(lines()[2], '[entregar] site=s TypeError: (mensaje omitido)')
+  assert.ok(!lines().join('\n').includes('hook.example'))
+})
+
+test('S6: al confirmar se registra por qué no se pudo consultar o por qué falló el despliegue, sin secretos', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const lines = () => log.mock.calls.map((c) => c.arguments.join(' '))
+
+  const m = make()
+  await publish(m)
+  m.state.vercelThrows = true
+  assert.equal((await getPublishStatus('s', m.deps)).status, 'saved')
+  assert.deepEqual(lines(), ['[confirmar] site=s Error: vercel'])
+
+  m.state.vercelThrows = false
+  m.state.now = T0 + 11 * MIN
+  assert.equal((await getPublishStatus('s', m.deps)).status, 'deploy_failed')
+  assert.equal(lines()[1], '[confirmar] site=s deploy_failed: venció el plazo, sin despliegue para ese commit, commit=abc123')
+
+  const broken = make()
+  await publish(broken)
+  broken.state.deployment = { state: 'ERROR' }
+  await getPublishStatus('s', broken.deps)
+  assert.equal(lines()[2], '[confirmar] site=s deploy_failed: Vercel devolvió ERROR, commit=abc123')
 })

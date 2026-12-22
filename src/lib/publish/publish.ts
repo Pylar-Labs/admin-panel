@@ -61,6 +61,15 @@ export function sectionIssues(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'b
 
 const isMissingCredentials = (e: unknown) => e instanceof Error && e.name === 'MissingCredentials'
 
+// Solo nombre, mensaje y `cause.code`: nunca el objeto. Los TypeError de `fetch` pueden citar la URL (el enlace de
+// despliegue es secreto) o la cabecera con el token, y los SyntaxError parte de la respuesta: de esos se omite el mensaje.
+function logFailure(step: 'publicar' | 'entregar' | 'confirmar', siteId: string, e: unknown) {
+  const { name, message, cause } = e instanceof Error ? e : new Error('valor no-Error lanzado')
+  const safe = (name !== 'TypeError' && name !== 'SyntaxError') || message === 'fetch failed'
+  const code = name === 'TypeError' ? (cause as { code?: string } | undefined)?.code : undefined
+  console.error(`[${step}] site=${siteId} ${name}: ${safe ? message : '(mensaje omitido)'}${code ? ` (${code})` : ''}`)
+}
+
 // Escribe el archivo en el repositorio de la web. Si no cambió (mismos datos) el repositorio ya los tiene: con enlace de
 // despliegue se fuerza un build; sin enlace se confirma contra el despliegue del último commit (no es un error).
 // Los datos ya están guardados: una falla aquí deja «datos guardados, la web aún no se actualizó» (RF-9).
@@ -70,7 +79,8 @@ async function deliver(siteId: string, row: DeployRow, data: Record<string, unkn
     if (!written.changed && row.deploy_hook) await deps.vercel.trigger(row.deploy_hook)
     await deps.update(siteId, { status: 'saved', locked_at: null, started_at: startedIso, last_commit_sha: written.sha ?? null, last_message: null })
     return { status: 'saved' }
-  } catch {
+  } catch (e) {
+    logFailure('entregar', siteId, e)
     await deps.update(siteId, { status: 'deploy_failed', locked_at: null, started_at: startedIso, last_message: MSG_SAVED_NOT_LIVE })
     return { status: 'deploy_failed', message: MSG_SAVED_NOT_LIVE }
   }
@@ -120,6 +130,7 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
     }
     return await deliver(siteId, row, data, deps, nowIso)
   } catch (e) {
+    logFailure('publicar', siteId, e)
     return await abort({
       status: 'unavailable',
       message: isMissingCredentials(e)
@@ -159,17 +170,23 @@ export async function getPublishStatus(siteId: string, deps: Deps): Promise<Publ
   if (status === 'saved') {
     const started = row.started_at ? Date.parse(row.started_at) : now
     let deployment: { state: string } | null = null
+    let unanswered = false
     try {
       // Con un commit conocido alcanza con su sha: su despliegue puede ser anterior a esta publicación (mismos datos).
       deployment = await deps.vercel.latestDeployment(row.vercel_project_id, { sinceMs: row.last_commit_sha ? 0 : started, sha: row.last_commit_sha })
-    } catch {
+    } catch (e) {
       // Vercel no respondió: se sigue esperando (no se da por publicada ni por fallida).
+      unanswered = true
+      logFailure('confirmar', siteId, e)
     }
     if (deployment?.state === 'READY') {
       await deps.update(siteId, { status: 'published', last_message: null })
       status = 'published'
       message = null
     } else if (deployment?.state === 'ERROR' || deployment?.state === 'CANCELED' || now - started > LOCK_MS) {
+      const seen = deployment ? `último estado ${deployment.state}` : unanswered ? 'Vercel no respondió a la última consulta' : 'sin despliegue para ese commit'
+      const reason = deployment?.state === 'ERROR' || deployment?.state === 'CANCELED' ? `Vercel devolvió ${deployment.state}` : `venció el plazo, ${seen}`
+      console.error(`[confirmar] site=${siteId} deploy_failed: ${reason}, commit=${row.last_commit_sha?.slice(0, 7) ?? '(sin SHA)'}`)
       await deps.update(siteId, { status: 'deploy_failed', last_message: MSG_SAVED_NOT_LIVE })
       status = 'deploy_failed'
       message = MSG_SAVED_NOT_LIVE
