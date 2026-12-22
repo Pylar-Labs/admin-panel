@@ -11,11 +11,12 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 - [x] R3 Cada cliente ve y edita solo lo suyo · origen: existente · spec 004
 - [x] R4 La agencia da de alta y borra clientes desde el panel · origen: existente · specs 005 y 006
 
+- [x] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 1, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
+
 ## Ahora
-- [ ] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (T1-T4 hechas; faltan T5 en navegador y T6) · listo cuando: una publicación real desde el panel deja `zz-portfolio-prueba` en READY y las pantallas se recorrieron en escritorio y 375 px
+- [ ] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, T8-T10) · listo cuando: publicación real en un sitio de prueba y `npm run test` y `test:db` en verde
 
 ## Siguiente
-- [ ] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · depende de: R5 · listo cuando: publicación real en un sitio de prueba y `npm run test` y `test:db` en verde
 - [ ] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · depende de: R6 · listo cuando: lo mismo que R6 con un sitio restaurante
 - [ ] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y el panel avisa de sus límites · origen: persona · depende de: R5 · listo cuando: un sitio Catálogo con más de 20 productos recibe el aviso y el cliente no puede cambiarse el plan
 
