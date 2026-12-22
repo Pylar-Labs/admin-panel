@@ -13,11 +13,13 @@ const FORBIDDEN_FAIL =(message: string): OnboardResult => ({ status: 'failed', m
 export async function createClientAction(input: OnboardInput): Promise<OnboardResult> {
   const auth = await requireAdmin()
   if (!auth.ok) return FORBIDDEN_FAIL(auth.message)
-  // Solo los tres campos esperados: lo demás que llegue por una llamada directa se ignora.
+  // Solo los campos esperados: lo demás que llegue por una llamada directa se ignora.
   const clean: OnboardInput = {
     email: String(input?.email ?? ''),
     businessName: String(input?.businessName ?? ''),
     confirmDuplicateName: input?.confirmDuplicateName === true,
+    // El servidor valida el valor (solo los templates ofrecidos).
+    template: typeof input?.template === 'string' ? input.template : undefined,
   }
   const h = await headers()
   const origin = h.get('origin') ?? `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`

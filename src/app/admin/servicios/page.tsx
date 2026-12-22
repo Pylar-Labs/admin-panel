@@ -2,6 +2,9 @@
 
 import { useState, useTransition, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
+import { sectionsFor } from '@/lib/sections'
+import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { useUser } from '@/hooks/useUser'
 import { getServices, upsertService, deleteService } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
@@ -23,7 +26,7 @@ import type { Service } from '@/types/database'
 const EMPTY_FORM = { title: '', description: '', order: 0, icon: '' }
 const L = CONTRACT.limits
 
-export default function ServiciosPage() {
+function ServiciosEditor() {
   const { siteId } = useUser()
   const [items, setItems] = useState<Service[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -201,5 +204,13 @@ export default function ServiciosPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+export default function ServiciosPage() {
+  return (
+    <SiteConfigGate>
+      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('servicios') ? <ServiciosEditor /> : <SectionNotUsed />)}
+    </SiteConfigGate>
   )
 }

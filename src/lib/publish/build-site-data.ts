@@ -27,7 +27,10 @@ function ordered<T extends { id: string; order: number | null; active: boolean |
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
+// Despacha por `config.template`: ausente o nulo = landing (la base aún puede no tener la columna). El resto del archivo
+// es igual; portfolio quita `services`/`testimonials`, y suma `profession`, `cv`, `hero.image` y `products[].link`.
 export function buildSiteData({ config, services, products, testimonials }: SiteRows): { data: Obj; sources: Record<string, Source> } {
+  const portfolio = config.template === 'portfolio'
   const sources: Record<string, Source> = {}
   const list = <T extends { id: string; order: number | null; active: boolean | null }>(
     table: Source['table'], path: string, rows: T[], map: (r: T) => Obj | undefined
@@ -39,6 +42,7 @@ export function buildSiteData({ config, services, products, testimonials }: Site
 
   const sections = Object.fromEntries(
     Object.entries(config.section_titles ?? {}).flatMap(([key, v]) => {
+      if (portfolio && key !== 'products' && key !== 'contact') return [] // el contrato 1.0 solo admite estas dos
       const entry = compact({ title: v?.title, subtitle: v?.subtitle })
       return entry ? [[key, entry]] : []
     })
@@ -47,10 +51,12 @@ export function buildSiteData({ config, services, products, testimonials }: Site
   const data = compact({
     language: config.language,
     name: config.business_name,
+    ...(portfolio ? { profession: config.profession } : {}),
     tagline: config.tagline,
     description: config.description,
     hero: compact({
       headline: config.hero_title,
+      ...(portfolio ? { image: config.hero_image_url } : {}),
       subheadline: config.hero_subtitle,
       ctaPrimary: compact({ label: config.hero_cta_primary_label, href: config.hero_cta_primary_href }),
       ctaSecondary: compact({ label: config.hero_cta_secondary_label, href: config.hero_cta_secondary_href }),
@@ -63,10 +69,12 @@ export function buildSiteData({ config, services, products, testimonials }: Site
     }),
     contact: compact({ whatsapp: config.whatsapp, email: config.email, phone: config.phone, address: config.address }),
     social: compact({ instagram: config.instagram, facebook: config.facebook }),
-    services: list('services', 'services', services, (s) => compact({ icon: s.icon, title: s.title, description: s.description })),
-    testimonials: list('testimonials', 'testimonials', testimonials, (t) => compact({ name: t.author_name, role: t.role, text: t.text, rating: t.rating })),
+    ...(portfolio ? { cv: config.cv_url } : {
+      services: list('services', 'services', services, (s) => compact({ icon: s.icon, title: s.title, description: s.description })),
+      testimonials: list('testimonials', 'testimonials', testimonials, (t) => compact({ name: t.author_name, role: t.role, text: t.text, rating: t.rating })),
+    }),
     products: list('products', 'products', products, (p) =>
-      compact({ id: p.slug, name: p.name, description: p.description, image: p.image_url, price: p.price, category: p.category })
+      compact({ id: p.slug, name: p.name, description: p.description, image: p.image_url, ...(portfolio ? { link: p.link } : {}), price: p.price, category: p.category })
     ),
     productGridConfig: compact({
       showPrice: config.show_prices,

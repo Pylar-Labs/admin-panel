@@ -24,6 +24,15 @@ export function storagePathFromUrl(url: string | null | undefined, bucket: strin
   return path
 }
 
+type MainImages = { logo: string | null; hero: string | null }
+
+// Archivos a borrar tras guardar el logo y la imagen principal: los que se quitaron. En portfolio, ninguno: la imagen
+// principal va en lo publicado (como las fotos del catálogo) y borrarla rompería la web hasta volver a publicar.
+export function removedMainImages(portfolio: boolean, saved: MainImages, next: MainImages): string[] {
+  if (portfolio) return []
+  return [!next.logo && saved.logo, !next.hero && saved.hero].filter((url): url is string => !!url)
+}
+
 // Nombre de archivo que el almacenamiento acepta: sin acentos ni `ñ` (rechaza la clave con InvalidKey), sin espacios ni símbolos
 // (`#`, `?`, `%`, barras), sin puntos ni guiones al inicio ni al final y de largo acotado. Conserva la extensión.
 export function safeFileName(name: string): string {

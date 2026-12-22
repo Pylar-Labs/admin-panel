@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
-import { validateSite } from '../../src/lib/contract/vendor/content/site.schema.ts'
+import { validateSite } from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 
 const config = (extra = {}) => ({
   site_id: 's', business_name: 'Negocio', tagline: 'Lema', description: 'Desc', language: 'es',

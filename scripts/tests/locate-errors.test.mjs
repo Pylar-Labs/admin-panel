@@ -1,9 +1,10 @@
 // Spec 002 (RF-2, RF-12): cada error del contrato se liga a la sección y el campo del panel donde se corrige.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { locateErrors, errorsForSection } from '../../src/lib/publish/locate-errors.ts'
+import { locateErrors, errorsForSection, anchorsFor } from '../../src/lib/publish/locate-errors.ts'
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
-import { validateSite } from '../../src/lib/contract/vendor/content/site.schema.ts'
+import { validateSite } from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
+import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
 
 const err = (path, code, extra = {}) => ({ path, code, message: `msg ${path}`, ...extra })
 const prod = (id, extra = {}) => ({ id, name: `Producto ${id}`, description: 'd', image: 'https://x/p.png', price: 10, ...extra })
@@ -89,4 +90,36 @@ test('de punta a punta: datos rotos armados desde el panel quedan todos ubicados
   assert.ok(located.every((l) => l.locations.length >= 1 && l.locations.every((x) => x.section && x.field)))
   assert.ok(located.some((l) => l.code === 'unknown_anchor' && l.locations.some((x) => x.section === 'catalogo')))
   void products
+})
+
+test('portfolio: los avisos dicen «proyecto» y sus campos propios tienen sección y nombre', () => {
+  const data = { hero: { ctaPrimary: { href: '#proyectos' } }, products: [prod('a', { name: 'Boda' })] }
+  const errors = [err('products', 'too_many'), err('products[0]', 'invalid_type'), err('hero.ctaPrimary.href', 'unknown_anchor'), err('productGridConfig.ctaLabel', 'too_long'),
+    err('profession', 'required'), err('cv', 'invalid_url'), err('hero.image', 'invalid_url'), err('products[0].link', 'invalid_url')]
+  const located = locateErrors(errors, data, {}, 'portfolio')
+  assert.deepEqual(located.map((_, i) => where(located, i)), [
+    ['catalogo:Lista de proyectos'], ['catalogo:Proyecto:Boda'], ['negocio:Botón principal', 'catalogo:Proyectos'], ['catalogo:Ajustes de proyectos'],
+    ['negocio:Profesión'], ['negocio:Enlace al CV'], ['imagenes:Imagen principal'], ['catalogo:Enlace:Boda'],
+  ])
+})
+
+test('portfolio: un destino de landing guardado se corrige en Mi negocio, no en una sección que no ve', () => {
+  for (const href of ['#testimonios', '#servicios', '#productos']) {
+    const [e] = locateErrors([err('hero.ctaPrimary.href', 'unknown_anchor')], { hero: { ctaPrimary: { href } } }, {}, 'portfolio')
+    assert.deepEqual(where([e]), ['negocio:Botón principal'])
+  }
+})
+
+test('un campo de elemento desconocido no rompe: se nombra el elemento', () => {
+  const [e] = locateErrors([err('products[0].zz', 'unrecognized_field')], { products: [prod('a', { name: 'Mate' })] }, {})
+  assert.deepEqual(where([e]), ['catalogo:Producto:Mate'])
+})
+
+test('portfolio: los destinos que ofrece la pantalla son exactamente los que admite su validador', () => {
+  const site = (href) => ({ products: [{ id: 'a', name: 'A', description: 'd', image: 'https://x/a.png' }], hero: { headline: 'T', subheadline: 'S', ctaPrimary: { label: 'Ir', href } } })
+  const anchorError = (href) => portfolio.validateSite(site(href)).errors.find((e) => e.code === 'unknown_anchor')
+  const offered = anchorsFor('portfolio').map(([href]) => href)
+  assert.deepEqual([...offered].sort(), [...anchorError('#zzz').expected].sort())
+  for (const href of offered) assert.equal(anchorError(href), undefined, href)
+  assert.deepEqual(anchorsFor(null).map(([href]) => href), ['#inicio', '#nosotros', '#servicios', '#contacto', '#productos', '#testimonios'])
 })

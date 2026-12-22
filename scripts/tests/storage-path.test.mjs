@@ -1,7 +1,15 @@
 // Pulidos de la 003: la ruta de un archivo del bucket sale de su URL pública, para borrarlo cuando se quita la imagen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { storagePathFromUrl, safeFileName } from '../../src/lib/storage.ts'
+import { storagePathFromUrl, safeFileName, removedMainImages } from '../../src/lib/storage.ts'
+
+test('al quitar logo o imagen principal: landing borra sus archivos; portfolio no (la web publicada los usa)', () => {
+  const saved = { logo: 'logo-url', hero: 'hero-url' }
+  const none = { logo: null, hero: null }
+  assert.deepEqual(removedMainImages(false, saved, none), ['logo-url', 'hero-url'])
+  assert.deepEqual(removedMainImages(false, saved, saved), [])
+  assert.deepEqual(removedMainImages(true, saved, none), [])
+})
 
 const BASE = 'https://eplnsjdvjawwijokoerk.supabase.co/storage/v1/object/public/images'
 

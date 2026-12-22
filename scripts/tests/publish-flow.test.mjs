@@ -1,8 +1,14 @@
 // Spec 002 (RF-1, RF-2, RF-6 a RF-10): el flujo de publicación con base, GitHub y Vercel falsos.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { publishSite, retryDeploy, getPublishStatus, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
-import { validateSite } from '../../src/lib/contract/vendor/content/site.schema.ts'
+import { publishSite, retryDeploy, getPublishStatus, resolveContract, sectionIssues, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
+import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
+import * as landing from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
+import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
+
+// index.ts importa sin extensión (no corre en node --test): mismo mapa a mano.
+const VALIDATORS = { landing, portfolio }
+const { validateSite } = VALIDATORS.landing
 
 const T0 = Date.parse('2026-11-25T12:00:00.000Z')
 const MIN = 60_000
@@ -32,6 +38,10 @@ function make(over = {}) {
     now: () => state.now,
     schemaVersion: '2.3',
     validate: (data) => { log('validate'); return validateSite(data) },
+    byTemplate: {
+      landing: { schemaVersion: '2.3', validate: (data) => { log('validate'); return validateSite(data) } },
+      portfolio: { schemaVersion: VALIDATORS.portfolio.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.portfolio.validateSite(data) } },
+    },
     ensureRow: async () => log('ensureRow'),
     acquire: async (_site, nowIso, cutoffIso) => {
       log('acquire')
@@ -299,4 +309,92 @@ test('RF-11: el estado no devuelve el enlace, el repositorio ni credenciales', a
   await publish(m)
   const text = JSON.stringify(await getPublishStatus('s', m.deps))
   for (const secret of ['hook.example', 'o/r', 'prj', 'abc123']) assert.ok(!text.includes(secret), `se filtró ${secret}`)
+})
+
+// panel-multi-template S2: el template del sitio decide el armado, el contrato y la versión.
+const portfolioRows = (config = {}) => {
+  const base = validRows()
+  const { services: _s, ...rest } = base
+  return {
+    ...rest, services: [], testimonials: [],
+    config: { ...base.config, template: 'portfolio', profession: 'Fotógrafa', cv_url: '', hero_image_url: 'https://x/h.png', show_prices: false, ...config },
+    products: [
+      { id: 'a', site_id: 's', name: 'Boda', description: 'd', image_url: 'https://x/a.png', link: 'https://behance.net/a', slug: 'boda', order: 1, active: true },
+      { id: 'b', site_id: 's', name: 'Retrato', description: 'd', image_url: 'https://x/b.png', link: '', slug: 'retrato', order: 2, active: true },
+    ],
+  }
+}
+
+test('S2: sitio portfolio publica con el contrato 1.0: sin services/testimonials, con profession, link y showPrice', async () => {
+  const m = make({ webVersion: '1.0', rows: portfolioRows() })
+  const r = await publish(m)
+  assert.equal(r.status, 'saved')
+  const data = JSON.parse(m.state.lastContent)
+  assert.equal(data.services, undefined)
+  assert.equal(data.testimonials, undefined)
+  assert.equal(data.profession, 'Fotógrafa')
+  assert.equal(data.cv, undefined)
+  assert.equal(data.hero.image, 'https://x/h.png')
+  assert.equal(data.products[0].link, 'https://behance.net/a')
+  assert.equal(data.products[1].link, undefined)
+  assert.equal(data.productGridConfig.showPrice, false)
+  assert.equal(VALIDATORS.portfolio.validateSite(data).ok, true)
+  assert.equal(m.state.row.published_schema_version, '1.0')
+})
+
+test('S2: portfolio sin profesión se bloquea con el error ubicado y sin commit', async () => {
+  const m = make({ webVersion: '1.0', rows: portfolioRows({ profession: '' }) })
+  const r = await publish(m)
+  assert.equal(r.status, 'errors')
+  assert.ok(r.errors.some((e) => e.locations[0].field === 'Profesión'), JSON.stringify(r.errors))
+  assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion'))
+})
+
+test('S5: sitio sin template o con template nulo se comporta como landing', async () => {
+  for (const template of [undefined, null]) {
+    const rows = validRows()
+    rows.config.template = template
+    const m = make({ rows })
+    assert.equal((await publish(m)).status, 'saved')
+    assert.equal(JSON.parse(m.state.lastContent).services[0].title, 'Corte')
+  }
+})
+
+test('S2: portfolio con la web en otra versión (2.3) bloquea con version_mismatch y restaura', async () => {
+  const m = make({ webVersion: '2.3', rows: portfolioRows() })
+  const r = await publish(m)
+  assert.equal(r.status, 'version_mismatch')
+  assert.match(r.message, /1\.0/)
+  assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion') && m.state.calls.includes('restore'))
+})
+
+test('S2: template desconocido no publica (unavailable) y restaura', async () => {
+  const m = make({ webVersion: '1.0', rows: portfolioRows({ template: 'profesional' }) })
+  assert.equal((await publish(m)).status, 'unavailable')
+  assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion') && m.state.calls.includes('restore'))
+})
+
+test('S2: resolveContract elige por template: portfolio el suyo, ausente o nulo landing, desconocido lanza', () => {
+  const { deps } = make()
+  assert.equal(resolveContract(deps, 'portfolio'), deps.byTemplate.portfolio)
+  assert.equal(resolveContract(deps, undefined), deps.byTemplate.landing)
+  assert.equal(resolveContract(deps, null), deps.byTemplate.landing)
+  for (const unknown of ['profesional', 'toString']) assert.throws(() => resolveContract(deps, unknown), /Template sin contrato/)
+})
+
+test('S2: un portfolio válido no da errores con su contrato, y sí con el de landing', () => {
+  const { deps } = make()
+  const { data } = buildSiteData(portfolioRows())
+  assert.deepEqual(resolveContract(deps, 'portfolio').validate(data).errors, [])
+  assert.notEqual(deps.validate(data).errors.length, 0)
+})
+
+test('S2/S4: los avisos por sección de un portfolio usan su contrato y sus nombres', () => {
+  const { deps } = make()
+  const fields = (rows, section) => sectionIssues(deps, rows, section).map((e) => `${e.locations[0].field}${e.locations[0].item ? `:${e.locations[0].item}` : ''}`)
+  for (const section of ['negocio', 'catalogo', 'imagenes', 'redes']) assert.deepEqual(fields(portfolioRows(), section), [])
+  const rows = portfolioRows({ profession: '' })
+  rows.products[0].link = 'no-url'
+  assert.deepEqual(fields(rows, 'negocio'), ['Profesión'])
+  assert.deepEqual(fields(rows, 'catalogo'), ['Enlace:Boda'])
 })

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { AlertCircle, CheckCircle2, Loader2, Rocket } from 'lucide-react'
 import { publish, retry, getStatus } from './actions'
+import { useSiteTemplate } from '@/hooks/useSiteTemplate'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -35,6 +36,7 @@ function StatusLine({ status }: { status: PublishStatus | null }) {
 }
 
 function ErrorList({ errors }: { errors: LocatedError[] }) {
+  const portfolio = useSiteTemplate().template === 'portfolio'
   return (
     <Alert variant="destructive">
       <AlertCircle />
@@ -47,7 +49,7 @@ function ErrorList({ errors }: { errors: LocatedError[] }) {
               <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
                 {e.locations.map((l, j) => (
                   <Link key={j} href={PATHS[l.section]} className="underline underline-offset-2">
-                    {SECTION_LABELS[l.section]} › {l.field}{l.item ? ` (${l.item})` : ''}
+                    {portfolio && l.section === 'catalogo' ? 'Proyectos' : SECTION_LABELS[l.section]} › {l.field}{l.item ? ` (${l.item})` : ''}
                   </Link>
                 ))}
               </p>

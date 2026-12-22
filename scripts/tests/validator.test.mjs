@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ERROR_CODES, validateSite } from '../../src/lib/contract/vendor/content/site.schema.ts'
+import { ERROR_CODES, validateSite } from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 
 const TEMPLATE = fileURLToPath(new URL('../../../template-landing/', import.meta.url))
 const fixture = (name) => JSON.parse(readFileSync(join(TEMPLATE, 'scripts/fixtures', name), 'utf8'))

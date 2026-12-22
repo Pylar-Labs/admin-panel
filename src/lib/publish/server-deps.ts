@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { validateSite, SCHEMA_VERSION } from '@/lib/contract/vendor/content/site.schema'
+import { VALIDATORS } from '@/lib/contract/vendor'
 import { createGithub } from '@/lib/publish/github'
 import { createVercel, triggerDeploy } from '@/lib/publish/vercel'
 import type { Deps, DeployRow } from '@/lib/publish/publish'
@@ -29,8 +29,11 @@ export function makeDeps(userClient: SupabaseClient): Deps {
 
   return {
     now: () => Date.now(),
-    schemaVersion: SCHEMA_VERSION,
-    validate: (data) => validateSite(data),
+    schemaVersion: VALIDATORS.landing.SCHEMA_VERSION,
+    validate: (data) => VALIDATORS.landing.validateSite(data),
+    byTemplate: Object.fromEntries(
+      Object.entries(VALIDATORS).map(([t, v]) => [t, { schemaVersion: v.SCHEMA_VERSION, validate: (data: unknown) => v.validateSite(data) }])
+    ),
 
     async ensureRow(siteId) {
       const { error } = await deploy().upsert({ site_id: siteId }, { onConflict: 'site_id', ignoreDuplicates: true })
@@ -75,11 +78,15 @@ export function makeDeps(userClient: SupabaseClient): Deps {
       const config = await userClient.from('site_config').select('*').eq('site_id', siteId).maybeSingle()
       throwOn(config.error)
       if (!config.data) return null
-      const [services, products, testimonials] = await Promise.all(
-        ['services', 'products', 'testimonials'].map((table) => userClient.from(table).select('*').eq('site_id', siteId))
+      // Portfolio no usa servicios ni testimonios: no se leen.
+      const tables = config.data.template === 'portfolio' ? ['products'] : ['services', 'products', 'testimonials']
+      const [a, b, c] = await Promise.all(
+        tables.map((table) => userClient.from(table).select('*').eq('site_id', siteId))
       )
-      for (const r of [services, products, testimonials]) throwOn(r.error)
-      return { config: config.data, services: services.data ?? [], products: products.data ?? [], testimonials: testimonials.data ?? [] } as SiteRows
+      const got = Object.fromEntries(tables.map((t, i) => [t, [a, b, c][i]]))
+      for (const r of Object.values(got)) throwOn(r.error)
+      const rowsOf = (t: string) => got[t]?.data ?? []
+      return { config: config.data, services: rowsOf('services'), products: rowsOf('products'), testimonials: rowsOf('testimonials') } as SiteRows
     },
 
     github: {

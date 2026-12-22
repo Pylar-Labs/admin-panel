@@ -10,6 +10,18 @@ export const SECTION_LABELS: Record<Section, string> = {
   negocio: 'Mi negocio', servicios: 'Servicios', catalogo: 'Catálogo', testimonios: 'Testimonios', imagenes: 'Imágenes', redes: 'Redes sociales',
 }
 
+// Destinos internos que puede elegir un botón del inicio. Portfolio: exactamente los que admite su contrato.
+const ANCHORS: [string, string][] = [
+  ['#inicio', 'Inicio'],
+  ['#nosotros', 'Quiénes somos'],
+  ['#servicios', 'Servicios'],
+  ['#contacto', 'Contacto'],
+  ['#productos', 'Productos (si cargaste productos)'],
+  ['#testimonios', 'Testimonios (si cargaste testimonios)'],
+]
+const PORTFOLIO_ANCHORS: [string, string][] = [['#inicio', 'Inicio'], ['#sobre-mi', 'Sobre mí'], ['#proyectos', 'Proyectos'], ['#contacto', 'Contacto']]
+export const anchorsFor = (template: string | null | undefined) => (template === 'portfolio' ? PORTFOLIO_ANCHORS : ANCHORS)
+
 // Ruta sin índices (`products[2].price` → `products[].price`) → sección y campo del panel.
 const N = 'negocio'
 const FIELDS: Record<string, [Section, string]> = {
@@ -34,6 +46,13 @@ const FIELDS: Record<string, [Section, string]> = {
   'productGridConfig.currency': ['catalogo', 'Ajustes del catálogo'], 'productGridConfig.ctaLabel': ['catalogo', 'Ajustes del catálogo'],
   'productGridConfig.groupByCategory': ['catalogo', 'Ajustes del catálogo'],
 }
+// Portfolio: los mismos campos con sus nombres («proyecto») y los que solo él tiene.
+const PORTFOLIO_FIELDS: typeof FIELDS = {
+  ...FIELDS,
+  profession: [N, 'Profesión'], cv: [N, 'Enlace al CV'], 'hero.image': ['imagenes', 'Imagen principal'],
+  products: ['catalogo', 'Lista de proyectos'], 'products[]': ['catalogo', 'Proyecto'], 'products[].link': ['catalogo', 'Enlace'],
+  ...Object.fromEntries(Object.entries(FIELDS).filter(([path]) => path.startsWith('productGridConfig')).map(([path]) => [path, ['catalogo', 'Ajustes de proyectos']])),
+}
 const SECTION_TITLES: [Section, string] = [N, 'Títulos de las secciones']
 const LISTS: Record<string, string> = { services: 'title', testimonials: 'name', products: 'name' }
 
@@ -42,13 +61,15 @@ const asObj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {}
 const listOf = (data: Obj, key: string): Obj[] => (Array.isArray(data[key]) ? (data[key] as unknown[]).map(asObj) : [])
 const normCategory = (c: unknown) => (typeof c === 'string' ? c.trim().toLowerCase() : '')
 
-export function locateErrors(errors: ContractError[], data: unknown, sources: Record<string, Source>): LocatedError[] {
+export function locateErrors(errors: ContractError[], data: unknown, sources: Record<string, Source>, template?: string | null): LocatedError[] {
+  const portfolio = template === 'portfolio'
+  const fields = portfolio ? PORTFOLIO_FIELDS : FIELDS
   const root = asObj(data)
   const products = listOf(root, 'products')
 
   // Ubicación de un campo de un elemento de lista (con su nombre y la fila de origen).
   const itemField = (list: string, i: number, suffix: string): Location => {
-    const [section, field] = FIELDS[`${list}[]${suffix}`]
+    const [section, field] = fields[`${list}[]${suffix}`] ?? fields[`${list}[]`]
     const name = asObj(listOf(root, list)[i])[LISTS[list]]
     const source = sources[`${list}[${i}]`]
     return { section, field, item: typeof name === 'string' && name ? name : `Elemento ${i + 1}`, ...(source ? { source } : {}) }
@@ -58,7 +79,7 @@ export function locateErrors(errors: ContractError[], data: unknown, sources: Re
     const item = path.match(/^(services|testimonials|products)\[(\d+)\](.*)$/)
     if (item) return itemField(item[1], Number(item[2]), item[3].replace(/\[\d+\]/g, '[]'))
     if (path.startsWith('sections')) return { section: SECTION_TITLES[0], field: SECTION_TITLES[1] }
-    const hit = FIELDS[norm] ?? FIELDS[norm.replace(/\[\]$/, '')]
+    const hit = fields[norm] ?? fields[norm.replace(/\[\]$/, '')]
     return hit ? { section: hit[0], field: hit[1] } : { section: N, field: path }
   }
   const productLocations = (indexes: number[], suffix: string) => indexes.map((i) => itemField('products', i, suffix))
@@ -85,8 +106,9 @@ export function locateErrors(errors: ContractError[], data: unknown, sources: Re
         break
       case 'unknown_anchor': {
         const href = asObj(asObj(root.hero)[e.path.split('.')[1]]).href
-        const target = href === '#productos' ? plain('products') : href === '#testimonios' ? plain('testimonials') : null
-        locations = [plain(e.path), ...(target ? [{ section: target.section, field: target.section === 'catalogo' ? 'Productos' : 'Testimonios' }] : [])]
+        // En portfolio solo «#proyectos» depende de otra sección; el resto se corrige en el propio botón.
+        const target = href === (portfolio ? '#proyectos' : '#productos') ? plain('products') : !portfolio && href === '#testimonios' ? plain('testimonials') : null
+        locations = [plain(e.path), ...(target ? [{ section: target.section, field: target.section !== 'catalogo' ? 'Testimonios' : portfolio ? 'Proyectos' : 'Productos' }] : [])]
         break
       }
       default:

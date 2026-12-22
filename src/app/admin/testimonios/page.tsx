@@ -2,6 +2,9 @@
 
 import { useState, useTransition, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
+import { sectionsFor } from '@/lib/sections'
+import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { useUser } from '@/hooks/useUser'
 import { getTestimonials, upsertTestimonial, deleteTestimonial } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
@@ -22,7 +25,7 @@ import type { Testimonial } from '@/types/database'
 const EMPTY_FORM = { author_name: '', role: '', text: '', rating: 5, order: 0 }
 const L = CONTRACT.limits
 
-export default function TestimoniosPage() {
+function TestimoniosEditor() {
   const { siteId } = useUser()
   const [items, setItems] = useState<Testimonial[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -199,5 +202,13 @@ export default function TestimoniosPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+export default function TestimoniosPage() {
+  return (
+    <SiteConfigGate>
+      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('testimonios') ? <TestimoniosEditor /> : <SectionNotUsed />)}
+    </SiteConfigGate>
   )
 }

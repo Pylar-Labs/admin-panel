@@ -1,17 +1,18 @@
 'use client'
 
-import { useState, useTransition, useEffect } from 'react'
+import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
-import { useUser } from '@/hooks/useUser'
-import { getSiteConfig, upsertSiteConfig } from '@/lib/supabase/queries'
+import { upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
 import { needsFullUrl } from '@/lib/contract/limits'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { AtSign, Globe } from 'lucide-react'
+import type { SiteConfig } from '@/types/database'
 
 // El contrato pide la URL completa del perfil. Sin `type="url"` a propósito: el navegador bloquearía el envío y guardar nunca se bloquea.
 function UrlField({ id, label, icon, value, onChange, placeholder }: {
@@ -44,25 +45,14 @@ function UrlField({ id, label, icon, value, onChange, placeholder }: {
   )
 }
 
-export default function RedesPage() {
-  const { siteId } = useUser()
-  const [instagram, setInstagram] = useState('')
-  const [facebook, setFacebook] = useState('')
+function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
+  const [instagram, setInstagram] = useState(config?.instagram ?? '')
+  const [facebook, setFacebook] = useState(config?.facebook ?? '')
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  useEffect(() => {
-    if (!siteId) return
-    getSiteConfig(siteId).then((config) => {
-      if (!config) return
-      setInstagram(config.instagram ?? '')
-      setFacebook(config.facebook ?? '')
-    })
-  }, [siteId])
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!siteId) return
     // Al pegar una URL es común que arrastre espacios; el contrato no admite ninguno.
     const values = { instagram: instagram.trim(), facebook: facebook.trim() }
 
@@ -121,4 +111,8 @@ export default function RedesPage() {
       </Card>
     </div>
   )
+}
+
+export default function RedesPage() {
+  return <SiteConfigGate>{(siteId, config) => <RedesForm siteId={siteId} config={config} />}</SiteConfigGate>
 }

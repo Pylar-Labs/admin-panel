@@ -159,6 +159,23 @@ describe('alta de clientes (spec 005)', () => {
 
   // ── RF-3 · alta correcta ───────────────────────────────────────────────────
 
+  test('S1: alta con portfolio guarda template y show_prices=false; sin template queda landing; uno no ofrecido no crea nada', async () => {
+    const np = name('tpl-portfolio')
+    const rp = await onboardClient(ctx.ok, { email: email('tpl-portfolio'), businessName: np, template: 'portfolio' })
+    assert.equal(rp.status, 'created', JSON.stringify(rp))
+    const [cp] = await configsNamed(np)
+    assert.equal(cp.template, 'portfolio')
+    assert.equal(cp.show_prices, false)
+    const nl = name('tpl-landing')
+    const rl = await onboardClient(ctx.ok, { email: email('tpl-landing'), businessName: nl })
+    assert.equal(rl.status, 'created', JSON.stringify(rl))
+    assert.equal((await configsNamed(nl))[0].template, 'landing')
+    const nb = name('tpl-bad')
+    const rb = await onboardClient(ctx.ok, { email: email('tpl-bad'), businessName: nb, template: 'restaurante' })
+    assert.equal(rb.status, 'invalid')
+    await nothingLeft(email('tpl-bad'), nb)
+  })
+
   test('RF-3, RF-4: el alta deja configuración solo con el nombre y un usuario con el sitio en app_metadata', async () => {
     const mail = email('ok')
     const n = name('ok')

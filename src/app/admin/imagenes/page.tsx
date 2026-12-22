@@ -2,11 +2,11 @@
 
 import { useState, useTransition, useEffect, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
-import { useUser } from '@/hooks/useUser'
-import { getSiteConfig, upsertSiteConfig, getGallery, addGalleryImage, deleteGalleryImage } from '@/lib/supabase/queries'
+import { upsertSiteConfig, getGallery, addGalleryImage, deleteGalleryImage } from '@/lib/supabase/queries'
 import { createClient } from '@/lib/supabase/client'
 import { saveErrorMessage } from '@/lib/utils'
-import { safeFileName, storagePathFromUrl } from '@/lib/storage'
+import { removedMainImages, safeFileName, storagePathFromUrl } from '@/lib/storage'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { Button } from '@/components/ui/button'
@@ -16,15 +16,16 @@ import { Separator } from '@/components/ui/separator'
 import { NotPublishedNotice } from '@/components/admin/NotPublishedNotice'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { Upload, X } from 'lucide-react'
-import type { GalleryImage } from '@/types/database'
+import type { GalleryImage, SiteConfig } from '@/types/database'
 
-export default function ImagenesPage() {
-  const { siteId } = useUser()
-  const [logoUrl, setLogoUrl] = useState<string | null>(null)
-  const [heroUrl, setHeroUrl] = useState<string | null>(null)
+function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
+  // Portfolio: solo la imagen principal (su contrato no tiene logo ni galería) y esa sí se publica.
+  const portfolio = config?.template === 'portfolio'
+  const [logoUrl, setLogoUrl] = useState<string | null>(config?.logo_url ?? null)
+  const [heroUrl, setHeroUrl] = useState<string | null>(config?.hero_image_url ?? null)
   // Lo que hay GUARDADO del logo y la imagen principal: sirve para saber, al guardar, si se quitó una y hay que borrar su archivo.
-  const [savedLogo, setSavedLogo] = useState<string | null>(null)
-  const [savedHero, setSavedHero] = useState<string | null>(null)
+  const [savedLogo, setSavedLogo] = useState<string | null>(config?.logo_url ?? null)
+  const [savedHero, setSavedHero] = useState<string | null>(config?.hero_image_url ?? null)
   const [gallery, setGallery] = useState<GalleryImage[]>([])
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -32,46 +33,28 @@ export default function ImagenesPage() {
   const [isPending, startTransition] = useTransition()
   const galleryInputRef = useRef<HTMLInputElement>(null)
 
-  // Pedir los datos y aplicarlos van separados: el estado se guarda dentro de un .then, no dentro del efecto.
-  const fetchData = useCallback(async () => {
-    if (!siteId) return null
-    const [config, imgs] = await Promise.all([getSiteConfig(siteId), getGallery(siteId)])
-    return { config, imgs }
-  }, [siteId])
-
-  const apply = useCallback((loaded: Awaited<ReturnType<typeof fetchData>>) => {
-    if (!loaded) return
-    setLogoUrl(loaded.config?.logo_url ?? null)
-    setHeroUrl(loaded.config?.hero_image_url ?? null)
-    setSavedLogo(loaded.config?.logo_url ?? null)
-    setSavedHero(loaded.config?.hero_image_url ?? null)
-    setGallery(loaded.imgs)
-  }, [])
-
-  const load = useCallback(() => fetchData().then(apply), [fetchData, apply])
+  // El estado se guarda dentro de un .then, no dentro del efecto.
+  const load = useCallback(() => getGallery(siteId).then(setGallery), [siteId])
 
   useEffect(() => {
-    fetchData().then(apply)
-  }, [fetchData, apply])
+    getGallery(siteId).then(setGallery)
+  }, [siteId])
 
   // Borra el archivo del bucket al quitar una imagen. Mejor esfuerzo y SIEMPRE después de quitar la referencia de la base:
   // si falla, queda un archivo suelto (como antes), nunca una referencia a un archivo que no existe. Solo borra dentro de la
-  // carpeta del sitio. (Las fotos del catálogo no se borran: van en lo publicado y romperían la web hasta volver a publicar.)
+  // carpeta del sitio. (Las fotos del catálogo y la imagen principal de portfolio no se borran: van en lo publicado.)
   async function removeFile(url: string | null | undefined) {
-    if (!siteId) return
     const path = storagePathFromUrl(url, 'images', siteId)
     if (path) await createClient().storage.from('images').remove([path])
   }
 
   function handleSaveMain(e: React.FormEvent) {
     e.preventDefault()
-    if (!siteId) return
     startTransition(async () => {
-      const { error } = await upsertSiteConfig(siteId, { logo_url: logoUrl, hero_image_url: heroUrl })
+      const { error } = await upsertSiteConfig(siteId, portfolio ? { hero_image_url: heroUrl } : { logo_url: logoUrl, hero_image_url: heroUrl })
       if (error) { toast.error(saveErrorMessage(error)); return }
       // El archivo se borra recién ahora, con la referencia ya quitada de la base (el «×» solo vacía la pantalla).
-      if (savedLogo && !logoUrl) await removeFile(savedLogo)
-      if (savedHero && !heroUrl) await removeFile(savedHero)
+      for (const url of removedMainImages(portfolio, { logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl })) await removeFile(url)
       setSavedLogo(logoUrl)
       setSavedHero(heroUrl)
       setSaved(true)
@@ -81,7 +64,7 @@ export default function ImagenesPage() {
   }
 
   async function handleGalleryUpload(files: FileList) {
-    if (!siteId || files.length === 0) return
+    if (files.length === 0) return
     setUploading(true)
     const supabase = createClient()
     const results = await Promise.all(
@@ -125,12 +108,13 @@ export default function ImagenesPage() {
     <div className="max-w-2xl space-y-8">
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">Imágenes</h1>
-        <p className="mt-1 text-sm text-zinc-500">Logo, imagen principal y galería de fotos.</p>
+        <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Imagen principal de tu web.' : 'Logo, imagen principal y galería de fotos.'}</p>
       </div>
 
       <SectionIssues section="imagenes" refreshKey={saved} />
 
       <form onSubmit={handleSaveMain} className="space-y-6">
+        {!portfolio && (
         <Card>
           <CardHeader><CardTitle className="text-base">Logo</CardTitle></CardHeader>
           <CardContent className="space-y-2">
@@ -138,11 +122,12 @@ export default function ImagenesPage() {
             <ImageUpload bucket="images" path={`${siteId}/logo`} currentUrl={logoUrl} onUpload={(url) => setLogoUrl(url || null)} label="Subir logo" />
           </CardContent>
         </Card>
+        )}
 
         <Card>
           <CardHeader><CardTitle className="text-base">Imagen principal (hero)</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            <NotPublishedNotice />
+            {!portfolio && <NotPublishedNotice />}
             <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label="Subir imagen principal" />
           </CardContent>
         </Card>
@@ -150,6 +135,8 @@ export default function ImagenesPage() {
         <SaveButton isPending={isPending} saved={saved} />
       </form>
 
+      {!portfolio && (
+      <>
       <Separator />
 
       <div className="space-y-4">
@@ -194,6 +181,8 @@ export default function ImagenesPage() {
           </div>
         )}
       </div>
+      </>
+      )}
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -207,4 +196,8 @@ export default function ImagenesPage() {
       </Dialog>
     </div>
   )
+}
+
+export default function ImagenesPage() {
+  return <SiteConfigGate>{(siteId, config) => <ImagenesEditor siteId={siteId} config={config} />}</SiteConfigGate>
 }

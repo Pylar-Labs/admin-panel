@@ -2,12 +2,13 @@
 // administración (clave de servidor) para poder probarla desde Node. Solo debe usarse en el servidor.
 import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { parseTemplate, type OfferedTemplate } from './template.ts'
 
 const MAX_NAME = 100
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PER_PAGE = 200
 
-export type OnboardInput = { email: string; businessName: string; confirmDuplicateName?: boolean }
+export type OnboardInput = { email: string; businessName: string; confirmDuplicateName?: boolean; template?: string }
 
 export type OnboardResult =
   | { status: 'created'; siteId: string; email: string; businessName: string }
@@ -26,6 +27,7 @@ export type ClientRow = {
   businessName: string
   email: string | null
   status: 'pendiente' | 'activo' | 'sin_usuario'
+  template: string
   // Datos de entrega que se muestran al borrar (spec 006). Nunca el enlace de despliegue.
   repo: string | null
   projectId: string | null
@@ -71,6 +73,8 @@ export async function onboardClient(admin: SupabaseClient, input: OnboardInput, 
   const v = validateInput(input)
   if (!v.ok) return { status: 'invalid', message: v.message }
   const { email, businessName } = v
+  const template: OfferedTemplate | null = parseTemplate(input.template)
+  if (!template) return { status: 'invalid', message: 'El template elegido no es válido.' }
 
   // Aún no se creó nada: un fallo acá no deja restos.
   let users
@@ -90,7 +94,7 @@ export async function onboardClient(admin: SupabaseClient, input: OnboardInput, 
   }
 
   const siteId = randomUUID()
-  const insert = await safe(() => admin.from('site_config').insert({ site_id: siteId, business_name: businessName }))
+  const insert = await safe(() => admin.from('site_config').insert({ site_id: siteId, business_name: businessName, template, ...(template === 'portfolio' ? { show_prices: false } : {}) }))
   if (insert.error) return failed('No se pudo crear la configuración del sitio. No quedó nada creado.')
 
   // Deshace lo creado y dice qué no se pudo deshacer (RF-5, RF-6).
@@ -135,7 +139,7 @@ export async function onboardClient(admin: SupabaseClient, input: OnboardInput, 
 }
 
 export async function listClients(admin: SupabaseClient, deploys: DeployReader): Promise<ClientRow[]> {
-  const { data: configs, error } = await admin.from('site_config').select('site_id, business_name, created_at').order('created_at', { ascending: false })
+  const { data: configs, error } = await admin.from('site_config').select('site_id, business_name, template, created_at').order('created_at', { ascending: false })
   if (error) throw new Error(error.message)
   const deployBySite = await deploys.all()
   const bySite = new Map<string, { email: string | null; last: string | null | undefined }>()
@@ -148,6 +152,7 @@ export async function listClients(admin: SupabaseClient, deploys: DeployReader):
     return {
       siteId: c.site_id,
       businessName: c.business_name ?? '',
+      template: c.template ?? 'landing',
       email: u?.email ?? null,
       status: !u ? 'sin_usuario' : u.last ? 'activo' : 'pendiente',
       repo: deployBySite.get(c.site_id)?.repo ?? null,

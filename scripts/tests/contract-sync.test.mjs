@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { buildContract, renderContract, buildVendor } from '../sync-contract.mjs'
+import { buildContract, renderContract, renderVendorIndex, buildVendor, TEMPLATES } from '../sync-contract.mjs'
 
 // En Windows Git puede dejar los archivos con \r\n (core.autocrlf): el final de línea no cuenta para la frescura.
 const lf = (text) => text.replace(/\r\n/g, '\n')
@@ -51,16 +51,23 @@ test('máximos de lista, íconos, idiomas, monedas y WhatsApp', () => {
 })
 
 test('la copia generada coincide con una regeneración en vivo', () => {
-  assert.equal(lf(readFileSync(GENERATED, 'utf8')), renderContract(buildContract()))
+  assert.equal(lf(readFileSync(GENERATED, 'utf8')), renderContract())
+})
+
+test('el contrato de portfolio sale sin íconos y con su versión', () => {
+  const c = buildContract('portfolio')
+  assert.equal(c.version, '1.0')
+  assert.deepEqual(c.icons, [])
+  assert.equal(c.maxItems.services, undefined)
 })
 
 // ── Spec 002 (RF-5, RF-14): validador copiado del template ──────────────────
 
-const VENDOR_FILES = ['content/site.schema.ts', 'content/ui-text.ts', 'content/price-format.ts', 'lib/icons.ts']
+const VENDOR_FILES = Object.entries(TEMPLATES).flatMap(([t, { vendor }]) => vendor.map((f) => `${t}/${f}`))
 const vendorUrl = (f) => new URL(`../../src/lib/contract/vendor/${f}`, import.meta.url)
 const zodOf = (pkg) => JSON.parse(readFileSync(new URL(pkg, import.meta.url), 'utf8')).version
 
-test('existen los cuatro archivos del validador copiado y ninguno importa astro/zod', () => {
+test('existen los archivos del validador copiado de cada template y ninguno importa astro/zod', () => {
   for (const f of VENDOR_FILES) {
     const text = readFileSync(vendorUrl(f), 'utf8')
     assert.match(text, /GENERADO/, `${f} sin marca de generado`)
@@ -75,8 +82,17 @@ test('la copia del validador coincide con una regeneración en vivo', () => {
 })
 
 test('la versión del contrato del validador copiado es la del template', () => {
-  const schema = readFileSync(vendorUrl('content/site.schema.ts'), 'utf8')
-  assert.equal(schema.match(/SCHEMA_VERSION = "([^"]+)"/)?.[1], buildContract().version)
+  for (const t of Object.keys(TEMPLATES)) {
+    const schema = readFileSync(vendorUrl(`${t}/content/site.schema.ts`), 'utf8')
+    assert.equal(schema.match(/SCHEMA_VERSION = "([^"]+)"/)?.[1], buildContract(t).version)
+  }
+})
+
+test('el validador de portfolio exporta validateSite y SCHEMA_VERSION 1.0 y el índice los reúne', async () => {
+  const mod = await import(vendorUrl('portfolio/content/site.schema.ts'))
+  assert.equal(typeof mod.validateSite, 'function')
+  assert.equal(mod.SCHEMA_VERSION, '1.0')
+  assert.equal(lf(readFileSync(vendorUrl('index.ts'), 'utf8')), renderVendorIndex())
 })
 
 test('zod del panel está fijado a la versión exacta de zod del template', () => {

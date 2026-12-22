@@ -2,8 +2,7 @@
 
 import { useState, useTransition, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
-import { useUser } from '@/hooks/useUser'
-import { getProducts, upsertProduct, deleteProduct, getSiteConfig, upsertSiteConfig } from '@/lib/supabase/queries'
+import { getProducts, upsertProduct, deleteProduct, upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,26 +10,32 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
-import { CONTRACT } from '@/lib/contract/contract.generated'
-import { isOverMaxItems } from '@/lib/contract/limits'
+import { contractFor } from '@/hooks/useSiteTemplate'
+import { isOverMaxItems, needsFullUrl } from '@/lib/contract/limits'
 import { makeSlug } from '@/lib/slug'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
-import type { Product } from '@/types/database'
+import type { Product, SiteConfig } from '@/types/database'
 
-const EMPTY_FORM = { name: '', description: '', price: '', category: '', order: 0, image_url: '' }
-const EMPTY_CATALOG = { currency: 'ARS', show_prices: true, group_by_category: false, product_cta_label: '' }
-const L = CONTRACT.limits
+const EMPTY_FORM = { name: '', description: '', price: '', category: '', order: 0, image_url: '', link: '' }
 // El contrato no admite decimales en estas monedas (lo dice en la descripción del precio).
 const NO_DECIMALS = ['CLP', 'COP']
 
-export default function CatalogoPage() {
-  const { siteId } = useUser()
+function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
+  // Portfolio: el catálogo son «Proyectos», con enlace por proyecto y los avisos de límites de su contrato.
+  const template = config?.template ?? 'landing'
+  const portfolio = template === 'portfolio'
+  const CONTRACT = contractFor(template)
+  const L = CONTRACT.limits
+  const noun = portfolio ? 'proyecto' : 'producto'
+  const Noun = portfolio ? 'Proyecto' : 'Producto'
+  const settingsTitle = portfolio ? 'Ajustes de proyectos' : 'Ajustes del catálogo'
   const [items, setItems] = useState<Product[]>([])
   const [filter, setFilter] = useState<string>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -41,31 +46,21 @@ export default function CatalogoPage() {
   const [photoKey, setPhotoKey] = useState('')
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
-  const [catalog, setCatalog] = useState(EMPTY_CATALOG)
+  const [catalog, setCatalog] = useState(() => ({
+    currency: config?.currency ?? 'ARS',
+    show_prices: config?.show_prices ?? true,
+    group_by_category: config?.group_by_category ?? false,
+    product_cta_label: config?.product_cta_label ?? '',
+  }))
   const [savedCatalog, setSavedCatalog] = useState(false)
   const [isPendingCatalog, startCatalogTransition] = useTransition()
 
-  // Pedir los datos y aplicarlos van separados: el estado se guarda dentro de un .then, no dentro del efecto.
-  const fetchData = useCallback(async () => {
-    if (!siteId) return null
-    const [data, config] = await Promise.all([getProducts(siteId), getSiteConfig(siteId)])
-    return { data, config }
-  }, [siteId])
-
-  const apply = useCallback((loaded: Awaited<ReturnType<typeof fetchData>>) => {
-    if (!loaded) return
-    setItems(loaded.data)
-    if (loaded.config) {
-      const c = loaded.config
-      setCatalog({ currency: c.currency, show_prices: c.show_prices, group_by_category: c.group_by_category, product_cta_label: c.product_cta_label ?? '' })
-    }
-  }, [])
-
-  const load = useCallback(() => fetchData().then(apply), [fetchData, apply])
+  // El estado se guarda dentro de un .then, no dentro del efecto.
+  const load = useCallback(() => getProducts(siteId).then(setItems), [siteId])
 
   useEffect(() => {
-    fetchData().then(apply)
-  }, [fetchData, apply])
+    getProducts(siteId).then(setItems)
+  }, [siteId])
 
   const categories = ['all', ...Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[]))]
   const filtered = filter === 'all' ? items : items.filter((i) => i.category === filter)
@@ -87,13 +82,13 @@ export default function CatalogoPage() {
       category: item.category ?? '',
       order: item.order ?? 0,
       image_url: item.image_url ?? '',
+      link: item.link ?? '',
     })
     setDialogOpen(true)
   }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault()
-    if (!siteId) return
     startTransition(async () => {
       const payload = {
         ...(editing ? { id: editing.id } : {}),
@@ -103,12 +98,13 @@ export default function CatalogoPage() {
         category: form.category || null,
         order: form.order,
         image_url: form.image_url || null,
+        ...(portfolio ? { link: form.link.trim() || null } : {}),
         // El identificador se crea una sola vez y no cambia al renombrar (RF-5).
         ...(editing ? {} : { slug: makeSlug(form.name, items.flatMap((i) => (i.slug ? [i.slug] : []))) }),
       }
       const { error } = await upsertProduct(siteId, payload)
       if (error) { toast.error(saveErrorMessage(error)); return }
-      toast.success(editing ? 'Producto actualizado' : 'Producto agregado')
+      toast.success(editing ? `${Noun} actualizado` : `${Noun} agregado`)
       setDialogOpen(false)
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
@@ -118,12 +114,11 @@ export default function CatalogoPage() {
 
   function handleSaveCatalog(e: React.FormEvent) {
     e.preventDefault()
-    if (!siteId) return
     startCatalogTransition(async () => {
       const { error } = await upsertSiteConfig(siteId, { ...catalog, product_cta_label: catalog.product_cta_label.trim() ? catalog.product_cta_label : null })
       if (error) { toast.error(saveErrorMessage(error)); return }
       setSavedCatalog(true)
-      toast.success('Ajustes del catálogo guardados')
+      toast.success(`${settingsTitle} guardados`)
       setTimeout(() => setSavedCatalog(false), 2500)
     })
   }
@@ -132,14 +127,13 @@ export default function CatalogoPage() {
     startTransition(async () => {
       const { error } = await deleteProduct(id)
       if (error) { toast.error('Error al eliminar.'); return }
-      toast.success('Producto eliminado')
+      toast.success(`${Noun} eliminado`)
       setConfirmId(null)
       load()
     })
   }
 
   async function handleToggle(item: Product) {
-    if (!siteId) return
     const { error } = await upsertProduct(siteId, { id: item.id, active: !item.active })
     if (error) { toast.error(saveErrorMessage(error)); return }
     load()
@@ -149,8 +143,8 @@ export default function CatalogoPage() {
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Catálogo</h1>
-          <p className="mt-1 text-sm text-zinc-500">Tus productos o servicios con foto y precio.</p>
+          <h1 className="text-xl font-semibold text-zinc-900">{portfolio ? 'Proyectos' : 'Catálogo'}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
         <Button onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
@@ -161,7 +155,7 @@ export default function CatalogoPage() {
 
       <form onSubmit={handleSaveCatalog}>
         <Card>
-          <CardHeader><CardTitle className="text-base">Ajustes del catálogo</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{settingsTitle}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -181,7 +175,7 @@ export default function CatalogoPage() {
               <Switch id="cat-show-prices" checked={catalog.show_prices} onCheckedChange={(v) => setCatalog((c) => ({ ...c, show_prices: v }))} />
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="cat-group">Agrupar los productos por categoría</Label>
+              <Label htmlFor="cat-group">Agrupar los {noun}s por categoría</Label>
               <Switch id="cat-group" checked={catalog.group_by_category} onCheckedChange={(v) => setCatalog((c) => ({ ...c, group_by_category: v }))} />
             </div>
             <SaveButton isPending={isPendingCatalog} saved={savedCatalog} />
@@ -190,7 +184,7 @@ export default function CatalogoPage() {
       </form>
 
       {isOverMaxItems(items.length, CONTRACT.maxItems.products) && (
-        <p className="text-sm text-destructive">Máximo {CONTRACT.maxItems.products} productos: se guardan igual, pero hay que dejar {CONTRACT.maxItems.products} para publicar.</p>
+        <p className="text-sm text-destructive">Máximo {CONTRACT.maxItems.products} {noun}s: se guardan igual, pero hay que dejar {CONTRACT.maxItems.products} para publicar.</p>
       )}
 
       {categories.length > 1 && (
@@ -211,7 +205,7 @@ export default function CatalogoPage() {
 
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
-          {items.length === 0 ? 'El catálogo está vacío. ¡Agregá el primer producto!' : 'No hay productos en esta categoría.'}
+          {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -248,11 +242,11 @@ export default function CatalogoPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Editar producto' : 'Nuevo producto'}</DialogTitle>
+            <DialogTitle>{editing ? `Editar ${noun}` : `Nuevo ${noun}`}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="space-y-4 pt-2">
             <div className="space-y-2">
-              <Label>Foto del producto</Label>
+              <Label>Foto del {noun}</Label>
               <ImageUpload
                 bucket="images"
                 path={`${siteId}/catalogo/${photoKey}`}
@@ -277,9 +271,16 @@ export default function CatalogoPage() {
               <div className="space-y-2">
                 <Label htmlFor="prod-cat">Categoría</Label>
                 <LimitedField id="prod-cat" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={L['products[].category']} placeholder="Ej: Postres" />
-                {catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: el catálogo agrupa por categoría.</p>}
+                {catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
               </div>
             </div>
+            {portfolio && (
+              <div className="space-y-2">
+                <Label htmlFor="prod-link">Enlace del proyecto (opcional)</Label>
+                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://..." />
+                {needsFullUrl(form.link) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="prod-order">Orden</Label>
               <Input id="prod-order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} className="w-24" />
@@ -294,7 +295,7 @@ export default function CatalogoPage() {
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>¿Eliminar producto?</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>¿Eliminar {noun}?</DialogTitle></DialogHeader>
           <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
@@ -304,4 +305,8 @@ export default function CatalogoPage() {
       </Dialog>
     </div>
   )
+}
+
+export default function CatalogoPage() {
+  return <SiteConfigGate>{(siteId, config) => <CatalogoEditor siteId={siteId} config={config} />}</SiteConfigGate>
 }

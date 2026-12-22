@@ -16,6 +16,8 @@ import {
   Rocket,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useSiteTemplate } from '@/hooks/useSiteTemplate'
+import { COMMON_SECTIONS, sectionsFor } from '@/lib/sections'
 
 const CLIENTS_ITEM = { href: '/admin/clientes', label: 'Clientes', icon: Users }
 const NAV_ITEMS = [
@@ -33,10 +35,13 @@ type Access = { isAdmin: boolean; hasClient: boolean }
 
 function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void } & Access) {
   const pathname = usePathname()
+  const { template } = useSiteTemplate()
+  const visible = template ? sectionsFor(template) : COMMON_SECTIONS
+  const siteItems = NAV_ITEMS.filter((i) => visible.some((s) => i.href === `/admin/${s}`)).map((i) => (template === 'portfolio' && i.href === '/admin/catalogo' ? { ...i, label: 'Proyectos' } : i))
   // Admin: «Clientes» siempre; las secciones de datos solo con un cliente elegido. Cliente: el menú de siempre.
   const items = isAdmin
-    ? [CLIENTS_ITEM, ...(hasClient ? NAV_ITEMS.filter((i) => i.href !== '/admin/publicar') : NAV_ITEMS.filter((i) => i.href === '/admin/cuenta'))]
-    : NAV_ITEMS
+    ? [CLIENTS_ITEM, ...(hasClient ? siteItems.filter((i) => i.href !== '/admin/publicar') : siteItems.filter((i) => i.href === '/admin/cuenta'))]
+    : siteItems
 
   return (
     <nav className="flex flex-col gap-0.5 p-3">

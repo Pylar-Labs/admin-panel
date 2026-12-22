@@ -2,8 +2,8 @@
 // probarla sin red. NO importa nada del servidor: los adaptadores reales viven en `server-only` y se pasan desde la acción.
 import { buildSiteData } from './build-site-data.ts'
 import type { SiteRows } from './build-site-data.ts'
-import { locateErrors } from './locate-errors.ts'
-import type { ContractError, LocatedError } from './locate-errors.ts'
+import { locateErrors, errorsForSection } from './locate-errors.ts'
+import type { ContractError, LocatedError, Section } from './locate-errors.ts'
 
 const LOCK_MS = 10 * 60_000 // una publicación sin terminar se libera a los 10 minutos (RF-7)
 export const MSG_SAVED_NOT_LIVE = 'Datos guardados, la web aún no se actualizó.'
@@ -18,6 +18,8 @@ export type DeployRow = {
 export type Deps = {
   now: () => number
   schemaVersion: string
+  // Por template del sitio (`config.template`, ausente = landing). Sin esto se usan `schemaVersion` y `validate`.
+  byTemplate?: Record<string, { schemaVersion: string; validate: Deps['validate'] }>
   validate: (data: unknown) => { ok: boolean; schemaVersion: string; errors: ContractError[] }
   ensureRow: (siteId: string) => Promise<void>
   // Toma el bloqueo con un único UPDATE condicionado; devuelve la fila anterior y la nueva, o null si hay otra en curso.
@@ -41,6 +43,21 @@ export type PublishResult =
   | { status: 'saved' }
   | { status: 'errors'; errors: LocatedError[] }
   | { status: 'busy' | 'no_config' | 'not_configured' | 'version_mismatch' | 'unavailable' | 'save_failed' | 'deploy_failed'; message: string }
+
+// Contrato (versión y validador) del template del sitio; lanza si no hay uno para ese template.
+export function resolveContract(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'byTemplate'>, template: string | null | undefined) {
+  const key = template ?? 'landing'
+  const contract = deps.byTemplate ? (Object.hasOwn(deps.byTemplate, key) ? deps.byTemplate[key] : undefined) : deps
+  if (!contract) throw new Error(`Template sin contrato: ${key}`)
+  return contract
+}
+
+// Problemas de lo guardado respecto del contrato del template, filtrados por la sección que se abre (RF-12).
+export function sectionIssues(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'byTemplate'>, rows: SiteRows, section: Section): LocatedError[] {
+  const contract = resolveContract(deps, rows.config.template)
+  const { data, sources } = buildSiteData(rows)
+  return errorsForSection(locateErrors(contract.validate(data).errors, data, sources, rows.config.template), section)
+}
 
 const isMissingCredentials = (e: unknown) => e instanceof Error && e.name === 'MissingCredentials'
 
@@ -88,14 +105,14 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
   try {
     if (!row.github_repo) return await abort({ status: 'not_configured', message: 'Tu web todavía no está conectada para publicar. Pedile a la agencia que la configure.' })
     const web = await deps.github.readSchemaVersion(row.github_repo, row.github_branch)
-    if (web !== deps.schemaVersion) {
-      return await abort({ status: 'version_mismatch', message: `La versión del contrato del panel (${deps.schemaVersion}) no coincide con la de tu web (${web ?? 'desconocida'}). No se publicó nada: avisá a la agencia.` })
-    }
-    const rows = await deps.loadRows(siteId)
-    if (!rows) return await abort({ status: 'no_config', message: NO_CONFIG })
+    const mismatch = (panel: string) => abort({ status: 'version_mismatch', message: `La versión del contrato del panel (${panel}) no coincide con la de tu web (${web ?? 'desconocida'}). No se publicó nada: avisá a la agencia.` })
+    const rows = await deps.loadRows(siteId) // el template del sitio decide con qué contrato se compara la versión
+    if (!rows) return web !== deps.schemaVersion ? await mismatch(deps.schemaVersion) : await abort({ status: 'no_config', message: NO_CONFIG })
+    const contract = resolveContract(deps, rows.config.template)
+    if (web !== contract.schemaVersion) return await mismatch(contract.schemaVersion)
     const { data, sources } = buildSiteData(rows)
-    const report = deps.validate(data)
-    if (!report.ok) return await abort({ status: 'errors', errors: locateErrors(report.errors, data, sources) })
+    const report = contract.validate(data)
+    if (!report.ok) return await abort({ status: 'errors', errors: locateErrors(report.errors, data, sources, rows.config.template) })
     try {
       await deps.saveVersion(siteId, { published_data: data, published_schema_version: report.schemaVersion, published_at: nowIso, published_by: userId })
     } catch {
