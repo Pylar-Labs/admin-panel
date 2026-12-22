@@ -34,10 +34,12 @@ const ctx = {}
 const EXPECTED_COLUMNS = {
   site_config: ['id', 'site_id', 'business_name', 'tagline', 'description', 'phone', 'whatsapp', 'email', 'address', 'hours', 'instagram', 'facebook', 'logo_url', 'hero_image_url', 'hero_title', 'hero_subtitle', 'map_embed_url', 'active', 'created_at',
     // spec 001
-    'language', 'about_title', 'about_body', 'about_stats', 'about_highlights', 'hero_cta_primary_label', 'hero_cta_primary_href', 'hero_cta_secondary_label', 'hero_cta_secondary_href', 'currency', 'show_prices', 'group_by_category', 'product_cta_label', 'section_titles'],
+    'language', 'about_title', 'about_body', 'about_stats', 'about_highlights', 'hero_cta_primary_label', 'hero_cta_primary_href', 'hero_cta_secondary_label', 'hero_cta_secondary_href', 'currency', 'show_prices', 'group_by_category', 'product_cta_label', 'section_titles',
+    // panel-multi-template
+    'template', 'profession', 'cv_url'],
   gallery: ['id', 'site_id', 'image_url', 'caption', 'order', 'active'],
   services: ['id', 'site_id', 'title', 'description', 'icon', 'order', 'active'],
-  products: ['id', 'site_id', 'name', 'description', 'price', 'price_visible', 'category', 'image_url', 'whatsapp_message', 'order', 'active', 'slug'],
+  products: ['id', 'site_id', 'name', 'description', 'price', 'price_visible', 'category', 'image_url', 'whatsapp_message', 'order', 'active', 'slug', 'link'],
   testimonials: ['id', 'site_id', 'author_name', 'text', 'rating', 'order', 'active', 'role'],
 }
 const FIVE_TABLES = Object.keys(EXPECTED_COLUMNS)

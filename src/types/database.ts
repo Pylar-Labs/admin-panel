@@ -14,6 +14,8 @@ export type AboutStat = { value: string; label: string }
 export type SectionKey = 'services' | 'products' | 'testimonials' | 'contact'
 export type SectionTitles = Partial<Record<SectionKey, { title?: string; subtitle?: string }>>
 
+export type SiteTemplate = 'landing' | 'portfolio' | 'profesional' | 'restaurante'
+
 export interface SiteConfig {
   id: string
   site_id: string
@@ -49,6 +51,10 @@ export interface SiteConfig {
   group_by_category: boolean
   product_cta_label: string | null
   section_titles: SectionTitles
+  // Template por sitio (panel-multi-template)
+  template: SiteTemplate
+  profession: string | null
+  cv_url: string | null
 }
 
 export interface GalleryImage {
@@ -83,6 +89,7 @@ export interface Product {
   order: number | null
   active: boolean | null
   slug: string | null // identificador estable; lo genera el panel al crear (RF-5)
+  link: string | null // enlace del proyecto (template portfolio)
 }
 
 export interface Testimonial {
