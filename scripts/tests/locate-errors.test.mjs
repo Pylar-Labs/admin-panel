@@ -1,7 +1,7 @@
 // Spec 002 (RF-2, RF-12): cada error del contrato se liga a la sección y el campo del panel donde se corrige.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { locateErrors, errorsForSection, anchorsFor } from '../../src/lib/publish/locate-errors.ts'
+import { locateErrors, errorsForSection, anchorsFor, FIELDS_BY_TEMPLATE } from '../../src/lib/publish/locate-errors.ts'
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
 import { validateSite } from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
@@ -143,12 +143,38 @@ const PROFESSIONAL_OWN = [
 
 test('profesional: cada ruta propia tiene su campo en el panel', () => {
   const located = locateErrors(PROFESSIONAL_OWN.map((path) => err(path, 'empty')), {}, {}, 'profesional')
-  // Sin campo propio, `field` sería la ruta cruda.
-  for (const e of located) assert.notEqual(e.locations[0].field, e.path, e.path)
+  // Sin campo propio, `field` sería el texto genérico.
+  for (const e of located) assert.notEqual(e.locations[0].field, 'Un dato de tu web', e.path)
 })
 
 test('profesional: la sección se llama «Sobre mí»', () => {
   const paths = ['about', 'about.title', 'about.body', 'about.stats[0].value', 'about.highlights[0]']
   const located = locateErrors(paths.map((path) => err(path, 'empty')), {}, {}, 'profesional')
   assert.deepEqual(located.map((l) => l.locations[0].field), ['Sobre mí', 'Título de «Sobre mí»', 'Texto de «Sobre mí»', 'Cifras de «Sobre mí»', 'Destacados de «Sobre mí»'])
+})
+
+// S11: lo que lee el cliente nombra el campo del panel, nunca la ruta del contrato.
+const TECHNICAL = /(El campo|La lista|en|exista) "|[a-z]\[\d*\]|\b[a-z]+[A-Za-z]*\.[a-z][A-Za-z]+/
+
+test('S11: ningún aviso muestra una ruta técnica, en ninguna ruta conocida de los tres templates', () => {
+  const raw = (path) => [
+    { path, code: 'required', message: `El campo "${path}" es obligatorio.` },
+    { path, code: 'too_many', message: `La lista "${path}" admite como máximo 3 elemento(s).` },
+  ]
+  for (const [template, fields] of Object.entries(FIELDS_BY_TEMPLATE)) {
+    const paths = [...Object.keys(fields).map((p) => p.replaceAll('[]', '[0]')), 'sections.contact.title', 'algo.raro', 'products[0].zz']
+    for (const e of locateErrors(paths.flatMap(raw), {}, {}, template)) assert.doesNotMatch(e.message, TECHNICAL, `${template}: ${e.message}`)
+  }
+  const [alt, list, unknown] = locateErrors([...raw('hero.photo.alt').slice(0, 1), raw('about.education')[1], ...raw('algo.raro').slice(0, 1)], {}, {}, 'profesional')
+  assert.equal(alt.message, 'El campo «Texto alternativo de la foto» es obligatorio.')
+  assert.equal(list.message, 'La lista «Formación» admite como máximo 3 elemento(s).')
+  assert.equal(unknown.message, 'El campo «Un dato de tu web» es obligatorio.')
+})
+
+test('S11: con los validadores reales tampoco queda ninguna ruta (reglas entre campos incluidas)', () => {
+  const product = { id: 'x', name: 'Mate', description: 'd', image: 'https://x/a.png' }
+  const data = { contact: {}, hero: { ctaPrimary: { label: 'Ir', href: '#nada' } }, pages: { about: true }, products: [product, { ...product, price: 1.5 }], productGridConfig: { currency: 'CLP', groupByCategory: true }, zz: 1 }
+  for (const [template, validate] of [[null, validateSite], ['portfolio', portfolio.validateSite], ['profesional', profesional.validateSite]]) {
+    for (const e of locateErrors(validate(data).errors, data, {}, template)) assert.doesNotMatch(e.message, TECHNICAL, `${template}: ${e.message}`)
+  }
 })

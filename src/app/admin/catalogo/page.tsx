@@ -4,6 +4,7 @@ import { useState, useTransition, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
 import { getProducts, upsertProduct, deleteProduct, upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
+import { examplesFor } from '@/lib/examples'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -33,6 +34,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const portfolio = template === 'portfolio'
   const CONTRACT = contractFor(template)
   const L = CONTRACT.limits
+  const examples = examplesFor(template)
   const noun = portfolio ? 'proyecto' : 'producto'
   const Noun = portfolio ? 'Proyecto' : 'Producto'
   const settingsTitle = portfolio ? 'Ajustes de proyectos' : 'Ajustes del catálogo'
@@ -42,8 +44,6 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Product | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
-  // Parte de la ruta de la foto: distinta para cada producto, para que una foto no pise a otra.
-  const [photoKey, setPhotoKey] = useState('')
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [catalog, setCatalog] = useState(() => ({
@@ -68,13 +68,11 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   function openNew() {
     setEditing(null)
     setForm(EMPTY_FORM)
-    setPhotoKey(crypto.randomUUID())
     setDialogOpen(true)
   }
 
   function openEdit(item: Product) {
     setEditing(item)
-    setPhotoKey(item.id)
     setForm({
       name: item.name ?? '',
       description: item.description ?? '',
@@ -249,7 +247,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               <Label>Foto del {noun}</Label>
               <ImageUpload
                 bucket="images"
-                path={`${siteId}/catalogo/${photoKey}`}
+                path={`${siteId}/catalogo/${editing?.id ?? 'nuevo'}`}
                 currentUrl={form.image_url || null}
                 onUpload={(url) => setForm((f) => ({ ...f, image_url: url }))}
                 label="Subir foto"
@@ -257,7 +255,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-name">Nombre</Label>
-              <LimitedField id="prod-name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} limit={L['products[].name']} placeholder={portfolio ? 'Ej: Identidad visual para una cafetería' : 'Ej: Torta de chocolate'} required />
+              <LimitedField id="prod-name" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} limit={L['products[].name']} placeholder={examples.product} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-desc">Descripción</Label>
@@ -270,7 +268,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               </div>
               <div className="space-y-2">
                 <Label htmlFor="prod-cat">Categoría</Label>
-                <LimitedField id="prod-cat" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={L['products[].category']} placeholder={portfolio ? 'Ej: Diseño de marca' : 'Ej: Postres'} />
+                <LimitedField id="prod-cat" value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={L['products[].category']} placeholder={examples.category} />
                 {catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
               </div>
             </div>

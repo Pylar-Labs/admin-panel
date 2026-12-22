@@ -21,6 +21,15 @@ function sameContent(a: string, b: string): boolean {
   }
 }
 
+// Un 401/403 es un token vencido o sin permiso: reintentar no sirve (mismo nombre que cuando falta el token).
+// Salvo el 403 por límite de peticiones, que es pasajero.
+function failure({ status, headers }: Response, doing: string) {
+  const error = new Error(`GitHub respondió ${status} ${doing}`)
+  const limited = () => headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')
+  if (status === 401 || (status === 403 && !limited())) error.name = 'MissingCredentials'
+  return error
+}
+
 export function createGithub({ token, fetch: f = fetch }: Opts) {
   const headers = (accept: string) => ({ Authorization: `Bearer ${token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' })
   const fileUrl = (repo: string, path: string) => `${API}/repos/${repo}/contents/${path}`
@@ -29,14 +38,14 @@ export function createGithub({ token, fetch: f = fetch }: Opts) {
   async function readSchemaVersion(repo: string, branch: string): Promise<string | null> {
     const res = await f(`${fileUrl(repo, SCHEMA_PATH)}?ref=${encodeURIComponent(branch)}`, { headers: headers('application/vnd.github.raw+json') })
     if (res.status === 404) return null
-    if (!res.ok) throw new Error(`GitHub respondió ${res.status} al leer la versión del contrato`)
+    if (!res.ok) throw failure(res, 'al leer la versión del contrato')
     return (await res.text()).match(/SCHEMA_VERSION = "([^"]+)"/)?.[1] ?? null
   }
 
   async function current(repo: string, branch: string): Promise<{ sha: string; content: string } | null> {
     const res = await f(`${fileUrl(repo, DATA_PATH)}?ref=${encodeURIComponent(branch)}`, { headers: headers('application/vnd.github+json') })
     if (res.status === 404) return null
-    if (!res.ok) throw new Error(`GitHub respondió ${res.status} al leer el archivo de datos`)
+    if (!res.ok) throw failure(res, 'al leer el archivo de datos')
     const json = (await res.json()) as { sha: string; content?: string }
     return { sha: json.sha, content: Buffer.from(json.content ?? '', 'base64').toString('utf8') }
   }
@@ -44,7 +53,7 @@ export function createGithub({ token, fetch: f = fetch }: Opts) {
   // Último commit de la rama (para confirmar contra su despliegue cuando no hay nada que escribir).
   async function headSha(repo: string, branch: string): Promise<string> {
     const res = await f(`${API}/repos/${repo}/commits/${encodeURIComponent(branch)}`, { headers: headers('application/vnd.github.sha') })
-    if (!res.ok) throw new Error(`GitHub respondió ${res.status} al leer el último commit`)
+    if (!res.ok) throw failure(res, 'al leer el último commit')
     return (await res.text()).trim()
   }
 
@@ -60,7 +69,7 @@ export function createGithub({ token, fetch: f = fetch }: Opts) {
         body: JSON.stringify({ message, content: Buffer.from(content, 'utf8').toString('base64'), branch, ...(existing ? { sha: existing.sha } : {}) }),
       })
       if (res.ok) return { changed: true, sha: ((await res.json()) as { commit?: { sha?: string } }).commit?.sha }
-      if (res.status !== 409 && res.status !== 422) throw new Error(`GitHub respondió ${res.status} al escribir el archivo de datos`)
+      if (res.status !== 409 && res.status !== 422) throw failure(res, 'al escribir el archivo de datos')
     }
     throw new Error('GitHub: conflicto al escribir el archivo de datos')
   }

@@ -98,7 +98,7 @@ export function Sidebar({ isOpen, onClose, isAdmin, hasClient }: { isOpen: boole
       <aside className="hidden lg:flex lg:w-56 lg:flex-shrink-0 lg:flex-col lg:border-r lg:border-sidebar-border lg:bg-sidebar">
         <div className="flex h-14 items-center px-5 border-b border-sidebar-border">
           <span className="font-bold text-sm tracking-tight text-foreground">Pylar Labs</span>
-          <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>
+          {isAdmin && <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>}
         </div>
         <SidebarContent isAdmin={isAdmin} hasClient={hasClient} />
       </aside>
@@ -110,7 +110,7 @@ export function Sidebar({ isOpen, onClose, isAdmin, hasClient }: { isOpen: boole
           <aside className="absolute left-0 top-0 h-full w-64 bg-sidebar shadow-2xl border-r border-sidebar-border">
             <div className="flex h-14 items-center px-5 border-b border-sidebar-border">
               <span className="font-bold text-sm tracking-tight text-foreground">Pylar Labs</span>
-              <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>
+              {isAdmin && <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>}
             </div>
             <SidebarContent onClose={onClose} isAdmin={isAdmin} hasClient={hasClient} />
           </aside>

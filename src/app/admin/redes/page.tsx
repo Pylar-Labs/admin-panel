@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
+import { examplesFor } from '@/lib/examples'
 import { needsFullUrl } from '@/lib/contract/limits'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
@@ -46,6 +47,7 @@ function UrlField({ id, label, icon, value, onChange, placeholder }: {
 }
 
 function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
+  const examples = examplesFor(config?.template)
   const [instagram, setInstagram] = useState(config?.instagram ?? '')
   const [facebook, setFacebook] = useState(config?.facebook ?? '')
   const [saved, setSaved] = useState(false)
@@ -94,7 +96,7 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
               icon={<AtSign size={15} />}
               value={instagram}
               onChange={setInstagram}
-              placeholder="https://instagram.com/minegocio"
+              placeholder={examples.instagram}
             />
             <UrlField
               id="facebook"
@@ -102,7 +104,7 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
               icon={<Globe size={15} />}
               value={facebook}
               onChange={setFacebook}
-              placeholder="https://facebook.com/minegocio"
+              placeholder={examples.facebook}
             />
 
             <SaveButton isPending={isPending} saved={saved} />

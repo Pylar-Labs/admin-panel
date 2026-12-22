@@ -3,6 +3,9 @@ import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { publishSite, retryDeploy, getPublishStatus, resolveContract, sectionIssues, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
 import { buildSiteData } from '../../src/lib/publish/build-site-data.ts'
+import { visibleResult, formatPublishedAt } from '../../src/lib/publish/view.ts'
+import { createGithub } from '../../src/lib/publish/github.ts'
+import { createVercel, triggerDeploy } from '../../src/lib/publish/vercel.ts'
 import * as landing from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
 import * as profesional from '../../src/lib/contract/vendor/profesional/content/site.schema.ts'
@@ -512,5 +515,84 @@ test('S5: landing y portfolio arman lo mismo aunque las columnas de profesional 
   const columns = Object.fromEntries(Object.entries(professionalColumns).filter(([k]) => k !== 'profession' && k !== 'hero_image_url'))
   for (const rows of [validRows(), portfolioRows()]) {
     assert.deepEqual(buildSiteData({ ...rows, config: { ...rows.config, ...columns } }), buildSiteData(rows))
+  }
+})
+
+// S11: Publicar muestra solo el estado final, con hora de 24 h, y un token rechazado no invita a reintentar.
+test('S11: el aviso del intento no queda contradiciendo al estado', () => {
+  assert.equal(visibleResult({ status: 'saved' }, 'published'), null)
+  assert.equal(visibleResult({ status: 'saved' }, 'deploy_failed'), null)
+  assert.equal(visibleResult({ status: 'saved' }, 'saved'), null, 'la línea de estado ya lo dice')
+  for (const status of ['published', 'deploy_failed']) {
+    assert.equal(visibleResult({ status: 'busy', message: 'm' }, status), null)
+    assert.equal(visibleResult({ status: 'deploy_failed', message: 'm' }, status), null)
+  }
+  const errors = { status: 'errors', errors: [] }
+  assert.equal(visibleResult(errors, 'published'), errors)
+})
+
+test('S11: la hora de publicación va en 24 h', () => {
+  const at = new Date(2026, 11, 22, 15, 5).toISOString()
+  assert.match(formatPublishedAt(at), /15:05/)
+  assert.doesNotMatch(formatPublishedAt(at), /[ap]\.\s?m\./i)
+})
+
+const answering = (status) => async () => new Response('cuerpo secreto', { status })
+
+test('S11: un 401 o 403 de GitHub o Vercel se marca como problema de credenciales; otro fallo no', async () => {
+  const name = (p) => p.then(() => 'sin error', (e) => e.name)
+  for (const status of [401, 403]) {
+    const gh = createGithub({ token: 't', fetch: answering(status) })
+    assert.equal(await name(gh.readSchemaVersion('o/r', 'main')), 'MissingCredentials')
+    assert.equal(await name(gh.writeData('o/r', 'main', '{}', 'm')), 'MissingCredentials')
+    assert.equal(await name(createVercel({ token: 't', fetch: answering(status) }).latestDeployment('p', { sinceMs: 0, sha: null })), 'MissingCredentials')
+    assert.equal(await name(triggerDeploy('https://hook.example/x', answering(status))), 'MissingCredentials')
+  }
+  assert.equal(await name(createGithub({ token: 't', fetch: answering(500) }).readSchemaVersion('o/r', 'main')), 'Error')
+})
+
+const denied = () => { const e = new Error('GitHub respondió 401'); e.name = 'MissingCredentials'; throw e }
+
+test('S11: token rechazado antes o al entregar: «Avisá a la agencia», sin reintento', async () => {
+  const read = make()
+  read.deps.github.readSchemaVersion = async () => denied()
+  const r = await publish(read)
+  assert.match(r.message, /Avisá a la agencia/)
+  assert.doesNotMatch(r.message, /Intentá/)
+
+  const write = make()
+  write.deps.github.writeData = async () => denied()
+  assert.match((await publish(write)).message, /Avisá a la agencia/)
+  const s = await getPublishStatus('s', write.deps)
+  assert.equal(s.status, 'deploy_failed')
+  assert.match(s.message, /Avisá a la agencia/)
+  assert.equal(s.canRetry, false)
+
+  const other = make({ failCommit: true })
+  await publish(other)
+  assert.equal((await getPublishStatus('s', other.deps)).canRetry, true, 'otro fallo se sigue pudiendo reintentar')
+})
+
+test('S11: Vercel rechaza la consulta: ya se envió, no se afirma que no se actualizó', async () => {
+  const m = make()
+  await publish(m)
+  m.deps.vercel.latestDeployment = async () => denied()
+  const s = await getPublishStatus('s', m.deps)
+  assert.equal(s.status, 'deploy_failed')
+  assert.match(s.message, /Avisá a la agencia/)
+  assert.doesNotMatch(s.message, /no se actualizó|Intentá/)
+  assert.equal(s.canRetry, false)
+  assert.equal(m.state.row.status, 'saved', 'con el token arreglado se confirma solo')
+
+  const hook = make({ unchanged: true })
+  hook.deps.vercel.trigger = async () => denied()
+  assert.doesNotMatch((await publish(hook)).message, /no se actualizó/)
+  assert.equal((await getPublishStatus('s', hook.deps)).canRetry, false)
+})
+
+test('S11: un 403 por límite de peticiones de GitHub es pasajero, no un problema de credenciales', async () => {
+  for (const headers of [{ 'x-ratelimit-remaining': '0' }, { 'retry-after': '60' }]) {
+    const gh = createGithub({ token: 't', fetch: async () => new Response('', { status: 403, headers }) })
+    await assert.rejects(gh.readSchemaVersion('o/r', 'main'), { name: 'Error' })
   }
 })

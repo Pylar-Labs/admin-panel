@@ -8,6 +8,7 @@ import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { useUser } from '@/hooks/useUser'
 import { getServices, upsertService, deleteService } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
+import { examplesFor } from '@/lib/examples'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -166,7 +167,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
           <form onSubmit={handleSave} className="space-y-4 pt-2">
             <div className="space-y-2">
               <Label htmlFor="title">Nombre del servicio</Label>
-              <LimitedField id="title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} limit={L['services[].title']} placeholder="Ej: Corte de cabello" required />
+              <LimitedField id="title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} limit={L['services[].title']} placeholder={examplesFor(template).service} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="desc">Descripción</Label>

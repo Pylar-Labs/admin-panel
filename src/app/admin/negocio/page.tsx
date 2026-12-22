@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import { upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
+import { examplesFor } from '@/lib/examples'
 import { contractFor } from '@/lib/contract/for-template'
 import { CONTRACTS } from '@/lib/contract/contract.generated'
 import { needsCalcomUrl, professionalColumns, professionalForm } from '@/lib/professional'
@@ -125,6 +126,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
   const P = CONTRACTS.profesional // campos que solo tiene el contrato profesional
   const CONTRACT = contractFor(template)
   const L = CONTRACT.limits
+  const examples = examplesFor(template)
   const [pro, setPro] = useState(() => professionalForm(config))
   // Portfolio no tiene secciones de servicios ni testimonios; el catálogo se llama «Proyectos».
   const sections = SECTIONS.filter((s) => !portfolio || s.key === 'products' || s.key === 'contact').map((s) => (portfolio && s.key === 'products' ? { ...s, label: 'Proyectos' } : s))
@@ -225,7 +227,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="business_name">Nombre del negocio</Label>
-              <LimitedField id="business_name" value={fields.business_name} onChange={setText('business_name')} limit={L['name']} placeholder="Ej: La Esquina" />
+              <LimitedField id="business_name" value={fields.business_name} onChange={setText('business_name')} limit={L['name']} placeholder={examples.businessName} />
             </div>
             {professional && (
               <div className="space-y-2">
@@ -252,7 +254,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             </div>
             <div className="space-y-2">
               <Label htmlFor="description">Descripción</Label>
-              <LimitedField id="description" multiline value={fields.description} onChange={setText('description')} limit={L['description']} placeholder="Contá de qué se trata tu negocio..." />
+              <LimitedField id="description" multiline value={fields.description} onChange={setText('description')} limit={L['description']} placeholder={examples.description} />
             </div>
           </CardContent>
         </Card>
@@ -272,11 +274,11 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="hero_title">Título principal</Label>
-              <LimitedField id="hero_title" value={fields.hero_title} onChange={setText('hero_title')} limit={L['hero.headline']} placeholder="Bienvenidos a nuestro local" />
+              <LimitedField id="hero_title" value={fields.hero_title} onChange={setText('hero_title')} limit={L['hero.headline']} placeholder={examples.headline} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="hero_subtitle">Subtítulo</Label>
-              <LimitedField id="hero_subtitle" multiline value={fields.hero_subtitle} onChange={setText('hero_subtitle')} limit={L['hero.subheadline']} placeholder="La mejor calidad al mejor precio" />
+              <LimitedField id="hero_subtitle" multiline value={fields.hero_subtitle} onChange={setText('hero_subtitle')} limit={L['hero.subheadline']} placeholder={examples.subheadline} />
             </div>
             <ButtonFields
               title="Botón principal"
@@ -386,7 +388,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email de contacto</Label>
-              <LimitedField id="email" value={fields.email} onChange={setText('email')} limit={L['contact.email']} placeholder="contacto@minegocio.com" />
+              <LimitedField id="email" value={fields.email} onChange={setText('email')} limit={L['contact.email']} placeholder={examples.email} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="address">Dirección</Label>

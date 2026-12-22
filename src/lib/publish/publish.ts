@@ -7,6 +7,8 @@ import type { ContractError, LocatedError, Section } from './locate-errors.ts'
 
 const LOCK_MS = 10 * 60_000 // una publicación sin terminar se libera a los 10 minutos (RF-7)
 export const MSG_SAVED_NOT_LIVE = 'Datos guardados, la web aún no se actualizó.'
+const MSG_DENIED_DELIVERY = `${MSG_SAVED_NOT_LIVE} Avisá a la agencia.`
+const MSG_UNCONFIRMED = 'Datos enviados a tu web, pero no pudimos confirmar que se haya actualizado. Avisá a la agencia.'
 
 export type Status = 'idle' | 'publishing' | 'saved' | 'published' | 'deploy_failed'
 export type DeployRow = {
@@ -74,15 +76,18 @@ function logFailure(step: 'publicar' | 'entregar' | 'confirmar', siteId: string,
 // despliegue se fuerza un build; sin enlace se confirma contra el despliegue del último commit (no es un error).
 // Los datos ya están guardados: una falla aquí deja «datos guardados, la web aún no se actualizó» (RF-9).
 async function deliver(siteId: string, row: DeployRow, data: Record<string, unknown>, deps: Deps, startedIso: string): Promise<PublishResult> {
+  let sent = false
   try {
     const written = await deps.github.writeData(row.github_repo ?? '', row.github_branch, JSON.stringify(data, null, 2) + '\n', 'Publicar datos del sitio desde el panel')
+    sent = true
     if (!written.changed && row.deploy_hook) await deps.vercel.trigger(row.deploy_hook)
     await deps.update(siteId, { status: 'saved', locked_at: null, started_at: startedIso, last_commit_sha: written.sha ?? null, last_message: null })
     return { status: 'saved' }
   } catch (e) {
     logFailure('entregar', siteId, e)
-    await deps.update(siteId, { status: 'deploy_failed', locked_at: null, started_at: startedIso, last_message: MSG_SAVED_NOT_LIVE })
-    return { status: 'deploy_failed', message: MSG_SAVED_NOT_LIVE }
+    const message = !isMissingCredentials(e) ? MSG_SAVED_NOT_LIVE : sent ? MSG_UNCONFIRMED : MSG_DENIED_DELIVERY
+    await deps.update(siteId, { status: 'deploy_failed', locked_at: null, started_at: startedIso, last_message: message })
+    return { status: 'deploy_failed', message }
   }
 }
 
@@ -134,7 +139,7 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
     return await abort({
       status: 'unavailable',
       message: isMissingCredentials(e)
-        ? 'El servidor todavía no tiene las credenciales para publicar. Avisá a la agencia.'
+        ? 'El servidor no tiene credenciales válidas para publicar. Avisá a la agencia.'
         : UNAVAILABLE,
     })
   }
@@ -156,13 +161,13 @@ export async function retryDeploy(siteId: string, _userId: string, deps: Deps): 
   return deliver(siteId, row, row.published_data, deps, nowIso)
 }
 
-export type PublishStatus = { status: Status; message: string | null; publishedAt: string | null }
+export type PublishStatus = { status: Status; message: string | null; publishedAt: string | null; canRetry: boolean }
 
 // Estado que ven todos los usuarios del sitio. Nunca incluye enlaces, repositorio ni credenciales (RF-11).
 // «Publicado» solo cuando Vercel confirma el despliegue (RF-10).
 export async function getPublishStatus(siteId: string, deps: Deps): Promise<PublishStatus> {
   const row = await deps.getRow(siteId)
-  if (!row) return { status: 'idle', message: null, publishedAt: null }
+  if (!row) return { status: 'idle', message: null, publishedAt: null, canRetry: false }
   const now = deps.now()
   let status = row.status
   let message = row.last_message
@@ -178,6 +183,8 @@ export async function getPublishStatus(siteId: string, deps: Deps): Promise<Publ
       // Vercel no respondió: se sigue esperando (no se da por publicada ni por fallida).
       unanswered = true
       logFailure('confirmar', siteId, e)
+      // Token rechazado: esperar no sirve. No se guarda: con el token arreglado la siguiente consulta confirma.
+      if (isMissingCredentials(e)) return { status: 'deploy_failed', message: MSG_UNCONFIRMED, publishedAt: null, canRetry: false }
     }
     if (deployment?.state === 'READY') {
       await deps.update(siteId, { status: 'published', last_message: null })
@@ -192,5 +199,6 @@ export async function getPublishStatus(siteId: string, deps: Deps): Promise<Publ
       message = MSG_SAVED_NOT_LIVE
     }
   }
-  return { status, message: status === 'deploy_failed' ? message ?? MSG_SAVED_NOT_LIVE : null, publishedAt: status === 'published' ? row.published_at : null }
+  const failed = status === 'deploy_failed' ? message ?? MSG_SAVED_NOT_LIVE : null
+  return { status, message: failed, publishedAt: status === 'published' ? row.published_at : null, canRetry: failed !== null && failed !== MSG_DENIED_DELIVERY && failed !== MSG_UNCONFIRMED }
 }

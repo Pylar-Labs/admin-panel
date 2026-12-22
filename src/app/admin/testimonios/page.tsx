@@ -8,6 +8,7 @@ import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { useUser } from '@/hooks/useUser'
 import { getTestimonials, upsertTestimonial, deleteTestimonial } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
+import { examplesFor } from '@/lib/examples'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,7 +26,8 @@ import type { Testimonial } from '@/types/database'
 const EMPTY_FORM = { author_name: '', role: '', text: '', rating: 5, order: 0 }
 const L = CONTRACT.limits
 
-function TestimoniosEditor() {
+function TestimoniosEditor({ template }: { template: string | undefined }) {
+  const examples = examplesFor(template)
   const { siteId } = useUser()
   const [items, setItems] = useState<Testimonial[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -163,11 +165,11 @@ function TestimoniosEditor() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="role">Rol o relación con el negocio (opcional)</Label>
-              <LimitedField id="role" value={form.role} onChange={(v) => setForm((f) => ({ ...f, role: v }))} limit={L['testimonials[].role']} placeholder="Ej: Clienta desde 2020" />
+              <LimitedField id="role" value={form.role} onChange={(v) => setForm((f) => ({ ...f, role: v }))} limit={L['testimonials[].role']} placeholder={examples.testimonialRole} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="text">Comentario</Label>
-              <LimitedField id="text" multiline value={form.text} onChange={(v) => setForm((f) => ({ ...f, text: v }))} limit={L['testimonials[].text']} placeholder="Excelente servicio..." required />
+              <LimitedField id="text" multiline value={form.text} onChange={(v) => setForm((f) => ({ ...f, text: v }))} limit={L['testimonials[].text']} placeholder={examples.testimonialText} required />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -208,7 +210,7 @@ function TestimoniosEditor() {
 export default function TestimoniosPage() {
   return (
     <SiteConfigGate>
-      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('testimonios') ? <TestimoniosEditor /> : <SectionNotUsed />)}
+      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('testimonios') ? <TestimoniosEditor template={config?.template} /> : <SectionNotUsed />)}
     </SiteConfigGate>
   )
 }

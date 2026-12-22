@@ -77,6 +77,8 @@ const PROFESSIONAL_FIELDS: typeof FIELDS = {
   pages: [N, 'Páginas propias'], 'pages.services': [N, 'Páginas propias'], 'pages.about': [N, 'Páginas propias'], 'pages.contact': [N, 'Páginas propias'],
 }
 const SECTION_TITLES: [Section, string] = [N, 'Títulos de las secciones']
+export const FIELDS_BY_TEMPLATE = { landing: FIELDS, portfolio: PORTFOLIO_FIELDS, profesional: PROFESSIONAL_FIELDS }
+const UNKNOWN_FIELD = 'Un dato de tu web'
 const LISTS: Record<string, string> = { services: 'title', testimonials: 'name', products: 'name' }
 
 type Obj = Record<string, unknown>
@@ -103,8 +105,16 @@ export function locateErrors(errors: ContractError[], data: unknown, sources: Re
     if (item) return itemField(item[1], Number(item[2]), item[3].replace(/\[\d+\]/g, '[]'))
     if (path.startsWith('sections')) return { section: SECTION_TITLES[0], field: SECTION_TITLES[1] }
     const hit = fields[norm] ?? fields[norm.replace(/\[\]$/, '')]
-    return hit ? { section: hit[0], field: hit[1] } : { section: N, field: path }
+    return hit ? { section: hit[0], field: hit[1] } : { section: N, field: UNKNOWN_FIELD }
   }
+  // El validador (copiado del template) nombra rutas del contrato: el cliente lee el nombre del campo del panel.
+  const label = (path: string) => plain(path).field.replaceAll('«', '“').replaceAll('»', '”')
+  const friendly = (message: string) =>
+    message
+      .replace(/(El campo|La lista) "([^"]+)"/g, (_, kind: string, path: string) =>
+        `${kind} «${label(path).replace(/^Lista de (.)/, (_m, first: string) => first.toUpperCase())}»`)
+      .replace(/(en|que exista) "(contact|about)"/g, (_, before: string, path: string) => `${before} «${label(path)}»`)
+      .replace(/de products\[(\d+)\]/g, (_, i: string) => `de «${itemField('products', Number(i), '').item}»`)
   const productLocations = (indexes: number[], suffix: string) => indexes.map((i) => itemField('products', i, suffix))
 
   return errors.map((e) => {
@@ -142,7 +152,7 @@ export function locateErrors(errors: ContractError[], data: unknown, sources: Re
         locations = [plain(e.path)]
     }
     if (!locations.length) locations = [plain(e.path)]
-    return { path: e.path, code: e.code, message: e.message, locations }
+    return { path: e.path, code: e.code, message: friendly(e.message), locations }
   })
 }
 
