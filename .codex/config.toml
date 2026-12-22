@@ -1,0 +1,29 @@
+# Codex (OpenAI). Se carga solo en proyectos de confianza. Misma política que .claude/settings.json y .mcp.json.
+# Instrucciones: AGENTS.md (Codex lo lee solo). Subagentes y skills: se generan con `node scripts/sync-codex.mjs`.
+
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@1.13.0", "--no-usage-statistics"]
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+# El valor sale de la variable de entorno CONTEXT7_API_KEY; la clave nunca se escribe aquí.
+env_http_headers = { CONTEXT7_API_KEY = "CONTEXT7_API_KEY" }
+
+[hooks]
+
+# Aviso de setup incompleto al abrir sesión (equivale al SessionStart de Claude Code).
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = "node scripts/check-setup.mjs --hook"
+
+# Secretos y comandos peligrosos, en shell y en parches; después, límites de escritura por subagente.
+[[hooks.PreToolUse]]
+matcher = "^Bash$|^apply_patch$"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "node scripts/guard.mjs"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "node scripts/codex-role-guard.mjs"
