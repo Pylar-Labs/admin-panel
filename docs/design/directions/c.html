@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>C. Ambiciosa: Inicio y Mi negocio por pasos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f1f6f3;--card:#fff;--fg:#14211b;--muted-fg:#52635a;--primary:#0f6b4f;--on-primary:#fff;--soft:#d9eee4;--on-soft:#0a4a37;
+--border:#d3ded8;--field:#7a8a81;--danger:#a8261c;--warn:#6f3d00;--warn-bg:#ffedcc;--ring:#0f6b4f}
+.dark{color-scheme:dark;--bg:#0f1613;--card:#18221d;--fg:#e8f0eb;--muted-fg:#a3b3aa;--primary:#6fd3ac;--on-primary:#06251a;--soft:#1d3a2f;--on-soft:#b9ecd6;
+--border:#2c3a33;--field:#74867c;--danger:#ffb4ab;--warn:#ffd08a;--warn-bg:#3a2a10;--ring:#6fd3ac}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding:16px 0 96px}
+body{font:16px/1.5 Figtree,system-ui,sans-serif;background:var(--bg);color:var(--fg);min-height:100dvh}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+svg{flex:none}
+h1,h2,.brand{font-family:"Bricolage Grotesque",Figtree,sans-serif}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:8px;height:60px;padding:0 8px 0 16px}
+.brand{font-weight:700;font-size:18px;margin-right:auto}
+.top{display:none}
+.top a{display:flex;align-items:center;min-height:44px;padding:0 13px;border-radius:99px;color:var(--fg);text-decoration:none;font-weight:500;font-size:15px}
+.top a[aria-current]{background:var(--soft);color:var(--on-soft);font-weight:600}
+main{padding:12px 16px 112px;max-width:1040px;margin:auto}
+h1{font-size:32px;line-height:1.1;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h1:focus,h2:focus{outline:none}
+.sub{color:var(--muted-fg);margin-top:8px;max-width:56ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:99px;border:1px solid transparent;background:var(--primary);color:var(--on-primary);font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.out{background:none;color:var(--fg);border-color:var(--field)}
+.btn.ghost{background:none;color:var(--muted-fg)}
+.icon{width:48px;padding:0;flex:none}
+.btn:active{transform:scale(.97)}
+/* Inicio */
+.state{margin-top:24px;padding:20px;border-radius:24px;background:var(--warn-bg);color:var(--warn);display:grid;gap:16px}
+.state.ok{background:var(--soft);color:var(--on-soft)}
+.state h2{font-size:21px;line-height:1.2}
+.todo{list-style:none;padding:0;display:grid;gap:8px}
+.todo a{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;border-radius:16px;background:var(--card);color:var(--fg);text-decoration:none;font-weight:500}
+.todo a span{flex:1;min-width:0}.todo small{display:block;font-weight:400;font-size:14px;color:var(--muted-fg)}
+.todo b{color:var(--primary);font-weight:600}
+.done{list-style:none;padding:0;margin-top:10px}
+.done a{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 4px;border-bottom:1px solid var(--border);color:inherit;text-decoration:none}
+.done a>span{flex:1}.done em{font-style:normal;font-size:14px;color:var(--muted-fg)}
+.done svg{color:var(--primary)}
+.sec{margin-top:32px}.sec h2{font-size:20px}
+/* Pasos */
+.steps{display:none}
+.prog{display:flex;gap:4px;margin:16px 0 12px}.prog i{flex:1;height:6px;border-radius:6px;background:var(--border)}.prog i.on{background:var(--primary)}
+.jump{display:grid;gap:4px;font-size:14px;margin-bottom:20px}
+.panel{display:grid;gap:22px;min-width:0}
+.panel h2{font-size:24px;line-height:1.2}
+.card{display:grid;gap:22px;min-width:0;padding:0;border:0}
+.field{display:grid;gap:6px;min-width:0;align-content:start}
+label,.lbl,legend{font-weight:600;line-height:1.3}
+input,select,textarea{width:100%;min-width:0;min-height:50px;padding:10px 14px;background:var(--card);border:1px solid var(--field);border-radius:14px}
+textarea{resize:vertical}
+[aria-invalid=true]{border:2px solid var(--danger);padding-inline:13px}
+.hint{font-size:14px;color:var(--muted-fg)}.hint.bad{color:var(--danger);font-weight:500}
+.two{display:grid;gap:22px}
+.box{border:0;border-left:3px solid var(--soft);padding:0 0 0 16px;display:grid;gap:16px;min-width:0}
+.box legend{padding:0 0 10px;font-size:17px}
+.rows{display:grid;gap:10px;justify-items:start}.row{display:flex;gap:4px;width:100%}.cells{flex:1;min-width:0;display:grid;gap:8px}
+.day{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center}
+.note{display:flex;gap:8px;font-size:14px;color:var(--warn)}.note svg{margin-top:3px}
+.foot{display:flex;gap:10px;margin-top:28px}.foot .btn:last-child{flex:1}
+.auto{margin-top:12px;font-size:14px;color:var(--muted-fg)}
+.bottom{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--border);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.bottom a,.bottom button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:54px;font-size:13px;font-weight:500;color:var(--muted-fg);text-decoration:none;background:none;border:0;border-radius:14px;cursor:pointer;position:relative}
+.bottom [aria-current]{background:var(--soft);color:var(--on-soft);font-weight:600}
+.bottom .n{position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;border-radius:18px;background:var(--warn);color:var(--warn-bg);font-size:12px;line-height:18px;text-align:center;padding:0 4px}
+dialog{margin:auto auto 0;width:100%;max-width:520px;border:0;border-radius:24px 24px 0 0;background:var(--card);color:inherit;padding:16px 16px 28px;max-height:85dvh;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:20px;display:flex;align-items:center;justify-content:space-between}
+dialog a{display:flex;align-items:center;gap:14px;min-height:52px;color:inherit;text-decoration:none;font-weight:500;border-top:1px solid var(--border)}
+.toast{position:fixed;top:68px;left:50%;translate:-50%;width:max-content;max-width:calc(100vw - 32px);background:var(--fg);color:var(--bg);border-radius:99px;padding:10px 20px;z-index:9}.toast:empty{display:none}
+@media(hover:hover){.btn:hover{filter:brightness(.94)}.top a:not([aria-current]):hover{background:var(--card)}}
+@media(min-width:640px){.two{grid-template-columns:1fr 1fr}.cells.duo{grid-template-columns:1fr 2fr}.foot .btn:last-child{flex:none}.state .btn{justify-self:start}}
+@media(min-width:1100px){header{height:72px;padding:0 24px}.brand{margin-right:16px}.top{display:flex;gap:0;margin-right:auto}.bottom{display:none}main{padding:32px 24px 64px}h1{font-size:44px}
+.jump,.prog{display:none}.flow{display:grid;grid-template-columns:260px minmax(0,600px);gap:64px;margin-top:32px}
+.steps{display:grid;gap:2px;align-content:start;list-style:none;padding:0;position:sticky;top:24px;align-self:start}
+.steps button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 14px 6px 8px;border:0;border-radius:99px;background:none;text-align:left;cursor:pointer;font-weight:500}
+.steps button>span{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:99px;border:1px solid var(--field);font-size:15px}
+.steps .done-s>span{background:var(--soft);color:var(--on-soft);border-color:transparent}
+.steps .miss>span{background:var(--warn-bg);color:var(--warn);border-color:transparent;font-weight:600}
+.steps [aria-current]{background:var(--card);font-weight:600}
+.homegrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:56px;align-items:start;margin-top:32px}.homegrid .state,.homegrid .sec{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<header><span class="brand">Pylar Labs</span><nav class="top" aria-label="Secciones" id="top"></nav>
+<button class="btn ghost icon" id="theme" aria-label="Cambiar tema"></button><button class="btn ghost" data-demo>Salir</button></header>
+<main>
+  <div id="home">
+    <h1 id="hh" tabindex="-1">Panadería La Espiga</h1><p class="sub">Desde acá completás y publicás tu web.</p>
+    <div class="homegrid"><div id="state"></div>
+    <section class="sec"><h2>Tu web por secciones</h2><ul class="done" id="done"></ul></section></div>
+  </div>
+  <div id="edit" hidden>
+    <h1>Mi negocio</h1>
+    <div class="flow"><ol class="steps" id="steps"></ol>
+    <form class="panel" id="form" novalidate>
+      <div><div class="prog" id="prog" aria-hidden="true"></div><label class="jump">Paso<select id="jump"></select></label>
+      <div id="host"></div>
+      <div class="foot"><button type="button" class="btn out" id="prev">Anterior</button><button class="btn" id="next"></button></div>
+      <p class="auto">Se guarda al cambiar de paso. En tu web se ve recién cuando publicás.</p></div>
+    </form></div>
+  </div>
+</main>
+<nav class="bottom" id="bottom" aria-label="Secciones principales"></nav>
+<dialog id="menu" aria-labelledby="mt"><h2 id="mt">Más secciones <button class="btn ghost icon" id="close" aria-label="Cerrar"></button></h2><div id="more"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/* ---- Contenido común a las tres maquetas (datos ficticios) ---- */
+const P={negocio:'<path d="M5 21V4h10v17M15 9h4v12M3 21h18M8 8h4M8 12h4M8 16h4"/>',imagen:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 4-4 4 4"/>',servicios:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',bolsa:'<path d="M5 8h14l1 13H4zM8.5 8a3.5 3.5 0 0 1 7 0"/>',estrella:'<path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z"/>',redes:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',publicar:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',cuenta:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',tema:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',borrar:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',alerta:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',oculto:'<path d="M3 3l18 18M10 5.2A9.8 9.8 0 0 1 22 12a14 14 0 0 1-2.6 3.6M6.4 6.6A14 14 0 0 0 2 12a10 10 0 0 0 14.5 5.6"/>',mas:'<path d="M12 5v14M5 12h14"/>',ok:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',inicio:'<path d="m3 11 9-8 9 8v10h-6v-6H9v6H3z"/>'};
+const ic=(n,s=17)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+const NAV=[['negocio','Mi negocio'],['imagen','Imágenes'],['servicios','Servicios'],['bolsa','Catálogo'],['estrella','Testimonios'],['redes','Redes sociales'],['cuenta','Mi cuenta']];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DEST=['Elegí un destino…','Inicio','Quiénes somos','Servicios','Contacto','Productos (si cargaste productos)'];
+const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const T=(id,l,m,x)=>({id,l,m,...x});
+const S=[
+{id:'datos',t:'Datos generales',f:[T('nombre','Nombre del negocio',80),T('eslogan','Eslogan',80),T('descripcion','Descripción',500,{area:3})]},
+{id:'idioma',t:'Idioma de la web',f:[T('lengua','Idioma',0,{sel:['Español','English','Português (Brasil)'],help:'Cambia los textos fijos de la web (menú, botones, pie). Lo que escribís vos no se traduce.'})]},
+{id:'portada',t:'Inicio de la web',f:[T('titulo','Título principal',80),T('subtitulo','Subtítulo',500,{area:2}),{box:'Botón principal',f:[T('b1t','Texto del botón (obligatorio para publicar)',40),T('b1d','A dónde lleva (obligatorio para publicar)',0,{sel:DEST})]},{box:'Botón secundario (opcional)',f:[T('b2t','Texto del botón',40),T('b2d','A dónde lleva',0,{sel:DEST})]}]},
+{id:'nosotros',t:'Quiénes somos',f:[T('qtitulo','Título',80),T('qtexto','Texto',500,{area:4}),{rows:'cifras',l:'Cifras (opcional, hasta 3)',max:3,one:'cifra'},{rows:'dest',l:'Destacados (opcional, hasta 5)',max:5,one:'destacado'}]},
+{id:'contacto',t:'Contacto',f:[[T('telefono','Teléfono',0),T('whatsapp','WhatsApp (solo números)',0,{help:'Solo dígitos con código de país, de 8 a 15, sin +, espacios ni guiones.'})],T('email','Email de contacto',254),T('direccion','Dirección',150),T('mapa','URL del mapa de Google Maps',0),{note:1}]},
+{id:'horarios',t:'Horarios de atención',f:[{note:1},{days:1}]},
+{id:'titulos',t:'Títulos de las secciones (opcional)',f:['Servicios','Productos','Testimonios','Contacto'].map((n,i)=>({box:n,f:[T('st'+i,'Título',80),T('ss'+i,'Subtítulo',200)]}))}];
+const INICIAL=()=>({v:{nombre:'Panadería La Espiga',eslogan:'Pan de masa madre, todos los días',descripcion:'Panadería de barrio con horno propio. Hacemos pan de masa madre, facturas y tortas por encargo.',lengua:'Español',titulo:'El pan recién hecho de tu barrio',subtitulo:'Horneamos desde las 5 de la mañana. Pasá a buscarlo o pedilo por WhatsApp.',b1t:'Hacé tu pedido',b1d:'',b2t:'Conocenos',b2d:'Quiénes somos',qtitulo:'Tres generaciones amasando',qtexto:'Empezamos en 1994 con un horno a leña y dos recetas de la abuela. Hoy seguimos en la misma esquina.',telefono:'+54 341 000-0000',whatsapp:'+54 341 000-0000',email:'hola@laespiga.example',direccion:'Calle 123, Rosario',mapa:'',d0:'7:00 a 20:00',d1:'7:00 a 20:00',d2:'7:00 a 20:00',d3:'7:00 a 20:00',d4:'7:00 a 20:00',d5:'8:00 a 13:00',d6:'Cerrado',st0:'Lo que hacemos',ss0:'',st1:'Del horno a tu mesa',ss1:'',st2:'',ss2:'',st3:'Pasá a vernos',ss3:''},cifras:[['+30','años horneando'],['12','panes distintos']],dest:[['Masa madre'],['Envíos en el barrio']]});
+let D=INICIAL();
+const NOTE=`<p class="note">${ic('oculto',14)}<span>No se muestra en tu web. Se guarda, pero por ahora no se publica.</span></p>`;
+function field(f){const v=D.v[f.id]??'',a=`id="${f.id}" data-f aria-describedby="${f.id}-h"`;
+ const c=f.area?`<textarea ${a} rows="${f.area}">${esc(v)}</textarea>`:f.sel?`<select ${a}>${f.sel.map(o=>{const x=o===DEST[0]?'':o;return `<option value="${x}"${x===v?' selected':''}>${o}</option>`}).join('')}</select>`:`<input ${a} value="${esc(v)}">`;
+ return `<div class="field"><label for="${f.id}">${f.l}</label>${c}<p class="hint" id="${f.id}-h" data-max="${f.m||''}" data-help="${f.help||''}"></p></div>`}
+function rows(r){const one=r.one[0].toUpperCase()+r.one.slice(1);
+ return `<div class="rows"><p class="lbl">${r.l}</p>${D[r.rows].map((row,i)=>`<div class="row" data-row="${r.rows}"><div class="cells${row.length>1?' duo':''}">${row.map((v,j)=>{const id=`${r.rows}-${i}-${j}`;return `<div class="field"><input id="${id}" aria-label="${one} ${i+1}${row.length>1?(j?', descripción':', número'):''}" aria-describedby="${id}-h" value="${esc(v)}"><p class="hint" id="${id}-h" data-max="${row.length>1&&!j?10:40}"></p></div>`}).join('')}</div><button type="button" class="btn ghost icon" data-del="${r.rows}" data-i="${i}" aria-label="Quitar ${r.one} ${i+1}">${ic('borrar',18)}</button></div>`).join('')}${D[r.rows].length<r.max?`<button type="button" class="btn out" data-add="${r.rows}">${ic('mas',16)} Agregar ${r.one}</button>`:''}</div>`}
+function part(x){return Array.isArray(x)?`<div class="two">${x.map(field).join('')}</div>`:x.box?`<fieldset class="box"><legend>${x.box}</legend>${x.f.map(field).join('')}</fieldset>`:x.rows?rows(x):x.note?NOTE:x.days?DIAS.map((d,i)=>`<div class="day"><label for="d${i}">${d}</label><input id="d${i}" data-f value="${esc(D.v['d'+i])}"></div>`).join(''):field(x)}
+const card=s=>`<section class="card" id="s-${s.id}" aria-labelledby="t-${s.id}"><h2 id="t-${s.id}" tabindex="-1">${s.t}</h2>${s.f.map(part).join('')}</section>`;
+function read(){const o={v:{...D.v},cifras:[],dest:[]};document.querySelectorAll('[data-f]').forEach(e=>o.v[e.id]=e.value);document.querySelectorAll('[data-row]').forEach(r=>o[r.dataset.row].push([...r.querySelectorAll('input')].map(i=>i.value)));return o}
+const issues=d=>[!d.v.b1d&&{id:'b1d',s:'portada',m:'Falta elegir a dónde lleva el botón principal.',w:'Inicio de la web'},!/^\d{8,15}$/.test(d.v.whatsapp)&&{id:'whatsapp',s:'contacto',m:'El WhatsApp tiene que tener solo números, con código de país.',w:'Contacto'}].filter(Boolean);
+function hints(){const bad=new Map(issues(read()).map(x=>[x.id,x.m]));document.querySelectorAll('.hint').forEach(h=>{const e=document.getElementById(h.id.slice(0,-2)),m=+h.dataset.max,n=[...e.value].length,over=m&&n>m,b=over||bad.has(e.id);
+ h.textContent=over?`${n} / ${m} caracteres. Te pasaste del límite: se guarda igual, pero hay que acortarlo para publicar.`:bad.has(e.id)?(h.dataset.help||bad.get(e.id)):m?`${n} / ${m} caracteres`:h.dataset.help||'';
+ h.hidden=!h.textContent;h.classList.toggle('bad',!!b);b?e.setAttribute('aria-invalid','true'):e.removeAttribute('aria-invalid')})}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;clearTimeout(tt);tt=setTimeout(()=>t.textContent='',3500)}
+function goField(id){const e=document.getElementById(id);e.scrollIntoView({block:'center'});e.focus({preventScroll:true})}
+const $=id=>document.getElementById(id);
+document.addEventListener('input',e=>{if(e.target.closest('#host')){hints();window.changed?.()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-del],[data-add],[data-demo],[data-go]');if(!b)return;const k=b.dataset;
+ if('demo' in k){e.preventDefault();toast('En esta maqueta solo funcionan Inicio y Mi negocio.')}
+ if(k.go){e.preventDefault();window.openField?openField(k.go):goField(k.go)}
+ if(k.del||k.add){D=read();if(k.del)D[k.del].splice(+k.i,1);else D[k.add].push(k.add==='cifras'?['','']:['']);draw();
+  const l=document.querySelectorAll(`[data-row="${k.del||k.add}"] input`);(k.add?l[l.length-(k.add==='cifras'?2:1)]:document.querySelector(`[data-add="${k.del}"]`))?.focus();window.changed?.()}});
+$('theme').innerHTML=ic('tema',20);$('theme').onclick=()=>document.documentElement.classList.toggle('dark');
+/* ---- Propio de C: inicio con lo que falta y edición por pasos ---- */
+let step=0,view='home',published=null;
+function draw(){$('host').innerHTML=S.map(card).join('');hints();show()}
+function changed(){const miss=issues(read());
+ $('steps').innerHTML=S.map((s,i)=>{const m=miss.some(x=>x.s===s.id);return `<li><button type="button" data-step="${i}" class="${m?'miss':i<step?'done-s':''}"${i===step?' aria-current="step"':''}><span>${m?'!':i<step?ic('ok',16):i+1}</span>${s.t.replace(' (opcional)','')}${m?'<span style="all:unset;position:absolute;clip-path:inset(50%)">, falta un dato</span>':''}</button></li>`}).join('');
+ $('jump').innerHTML=S.map((s,i)=>`<option value="${i}"${i===step?' selected':''}>${i+1} de ${S.length}: ${s.t.replace(' (opcional)','')}${miss.some(x=>x.s===s.id)?' (falta un dato)':''}</option>`).join('');
+ $('prog').innerHTML=S.map((s,i)=>`<i class="${i<=step?'on':''}"></i>`).join('');nav(miss.length)}
+function show(){S.forEach((s,i)=>$('s-'+s.id).hidden=i!==step);$('prev').textContent=step?'Anterior':'Volver a Inicio';$('next').textContent=step<S.length-1?'Guardar y seguir':'Guardar y terminar';changed()}
+function goto(i,focus=true){D=read();step=i;view='edit';sync();show();if(focus){scrollTo(0,0);$('t-'+S[i].id).focus({preventScroll:true})}}
+function home(){D=read();view='home';sync();drawHome();scrollTo(0,0);$('hh').focus({preventScroll:true})}
+function sync(){$('home').hidden=view!=='home';$('edit').hidden=view!=='edit'}
+function openField(id){goto(S.findIndex(s=>s.id===issues(D).find(x=>x.id===id).s),false);goField(id)}
+function drawHome(){const miss=issues(D),up=published===JSON.stringify(D),n=miss.length;
+ $('state').innerHTML=`<section class="state${n?'':' ok'}"><h2>${n?(n===1?'Te falta 1 dato para publicar':`Te faltan ${n} datos para publicar`):up?'Tu web está al día':'Todo listo: ya podés publicar'}</h2>${n?`<ul class="todo">${miss.map(x=>`<li><a href="#" data-go="${x.id}"><span>${x.m}<small>Mi negocio, ${x.w}</small></span><b>Completar</b></a></li>`).join('')}</ul>`:`<p>${up?'Lo que cargaste es lo que ve la gente.':'Tenés cambios guardados que todavía no se ven en tu web.'}</p>${up?'':`<button class="btn" id="pub">${ic('publicar')} Publicar mis cambios</button>`}`}</section>`;
+ $('pub')&&($('pub').onclick=()=>{published=JSON.stringify(D);drawHome();toast('Tu web está publicada');$('hh').focus({preventScroll:true})});
+ $('done').innerHTML=[['Mi negocio',n?`Falta${n>1?'n':''} ${n}`:'Completo'],['Imágenes','3 fotos'],['Servicios','4 cargados'],['Catálogo','12 productos'],['Testimonios','2 cargados'],['Redes sociales','Completo']].map(([l,t],i)=>`<li><a href="#" ${i?'data-demo':'data-edit'}>${ic(NAV[i][0],20)}<span>${l}</span><em>${t}</em></a></li>`).join('');nav(n)}
+function nav(n){const cur=v=>view===v?' aria-current="page"':'';
+ $('top').innerHTML=`<a href="#" data-home${cur('home')}>Inicio</a><a href="#" data-edit${cur('edit')}>Mi negocio</a>`+NAV.slice(1).map(x=>`<a href="#" data-demo>${x[1]}</a>`).join('');
+ $('bottom').innerHTML=`<a href="#" data-home${cur('home')}>${ic('inicio',22)}Inicio${n?`<span class="n" aria-label="${n} datos pendientes">${n}</span>`:''}</a><a href="#" data-edit${cur('edit')}>${ic('negocio',22)}Mi negocio</a><a href="#" data-demo>${ic('imagen',22)}Imágenes</a><button type="button" data-more>${ic('menu',22)}Más</button>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-home],[data-edit],[data-more],[data-step]');if(!b)return;e.preventDefault();const k=b.dataset;
+ if('home' in k)home();if('edit' in k)goto(step);if('more' in k)$('menu').showModal();if(k.step)goto(+k.step)});
+$('jump').onchange=e=>goto(+e.target.value);
+$('prev').onclick=()=>step?goto(step-1):home();
+$('form').onsubmit=e=>{e.preventDefault();toast('Cambios guardados');step<S.length-1?goto(step+1):home()};
+$('more').innerHTML=NAV.slice(2).map(([i,l])=>`<a href="#" data-demo>${ic(i,20)}${l}</a>`).join('');
+$('close').innerHTML=ic('x',20);$('close').onclick=()=>$('menu').close();
+$('menu').onclick=e=>{if(e.target===$('menu')||e.target.closest('a'))$('menu').close()};
+draw();D=read();drawHome();
+</script>
+</body>
+</html>

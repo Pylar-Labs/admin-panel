@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta: Imágenes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="base.css">
+</head>
+<body data-active="imagenes" data-states="Con fotos,Cargando,Vacío,Error al cargar,Subiendo">
+<main><div class="wrap" style="max-width:672px">
+  <div><h1>Imágenes</h1><p class="sub">Logo, imagen principal y galería de fotos.</p></div>
+
+  <div class="alert" data-s="3" role="alert" data-ic="alerta"><div><strong>No pudimos cargar tus imágenes</strong><p>No se cambió nada de lo que tenías. Revisá tu conexión y probá de nuevo.</p><button class="btn out" data-go="0">Reintentar</button></div></div>
+  <div class="card" data-s="1" role="status"><span class="sr">Cargando tus imágenes…</span><div class="sk" style="width:40%"></div><div class="sk" style="height:140px"></div></div>
+
+  <section class="card" data-s="0 2 4" aria-labelledby="hp"><h2 id="hp">Imagen principal</h2>
+    <div class="drop">
+      <span data-s="0 4" class="thumb" data-ic="imagenes"></span>
+      <span data-s="0 4">Hay una imagen guardada</span>
+      <span data-s="2">Es la foto grande que recibe a la gente en tu web.</span>
+      <input class="file sr" type="file" id="hero" accept="image/*"><label class="btn out" for="hero" data-ic="publicar"><span data-s="0 4">Cambiar imagen</span><span data-s="2">Elegir imagen</span></label>
+      <span class="hint"><span class="wide">También podés arrastrarla acá. </span>JPG, PNG, WebP o GIF, hasta 5 MB.</span>
+    </div>
+  </section>
+
+  <section class="card" data-s="0 2 4" aria-labelledby="gp">
+    <div class="head" style="flex-wrap:wrap"><div><h2 id="gp">Galería de fotos</h2><p class="hint">Podés subir varias a la vez.</p></div>
+      <div><input class="file sr" type="file" id="gal" accept="image/*" multiple><label class="btn out" for="gal" data-ic="publicar">Subir fotos</label></div></div>
+    <p data-s="4" role="status" class="alert warn" data-ic="giro" data-c="spin"><span>Subiendo 2 fotos… No cierres esta página.</span></p>
+    <ul class="gal" data-s="0 4">
+      <li><div class="thumb" data-ic="imagenes">Foto 1</div><button class="btn icon" aria-label="Eliminar foto 1" data-ic="borrar" data-open="confirm"></button></li>
+      <li><div class="thumb" data-ic="imagenes">Foto 2</div><button class="btn icon" aria-label="Eliminar foto 2" data-ic="borrar" data-open="confirm"></button></li>
+      <li><div class="thumb" data-ic="imagenes">Foto 3</div><button class="btn icon" aria-label="Eliminar foto 3" data-ic="borrar" data-open="confirm"></button></li>
+    </ul>
+    <div class="box" data-s="2"><h2>Todavía no subiste fotos</h2><p>Mostrá tu local, tu equipo o lo que hacés.</p></div>
+  </section>
+</div></main>
+<div class="bar" role="region" aria-label="Guardar y publicar" data-s="0 4"><p>Tenés cambios sin guardar</p><div style="display:flex;gap:8px"><button class="btn ghost">Descartar</button><button class="btn">Guardar cambios</button></div></div>
+<dialog class="form" id="confirm" aria-labelledby="ct" style="max-width:420px">
+  <div class="dh"><h2 id="ct">¿Eliminar esta foto?</h2><button class="btn ghost icon" aria-label="Cerrar" data-close data-ic="x"></button></div>
+  <p>Esta acción no se puede deshacer.</p>
+  <div class="df"><button class="btn out" data-close>Cancelar</button><button class="btn del" data-close>Eliminar</button></div>
+</dialog>
+<script src="shell.js"></script>
+</body>
+</html>

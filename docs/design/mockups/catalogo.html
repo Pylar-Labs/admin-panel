@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta: Catálogo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="base.css">
+</head>
+<body data-active="catalogo" data-states="Con productos,Cargando,Vacío,Error al cargar">
+<main><div class="wrap">
+  <div class="head"><div><h1>Catálogo</h1><p class="sub">Tus productos o servicios con foto y precio.</p></div><button class="btn" data-ic="mas" data-open="form" data-s="0">Agregar</button></div>
+
+  <ul class="items" data-s="0">
+    <li class="card item"><div class="top"><span class="thumb" data-ic="catalogo"></span><div class="txt"><b>Pan de campo de masa madre</b><p class="hint">Fermentación de 24 horas, corteza crocante.</p><p>$ 4.200 <span class="pill">Panes</span></p></div></div>
+      <div class="acts"><label class="switch"><input type="checkbox" role="switch" checked aria-label="Mostrar en la web: Pan de campo de masa madre">En la web</label><div><button class="btn ghost icon" aria-label="Editar Pan de campo de masa madre" data-ic="editar" data-open="form"></button><button class="btn ghost icon" aria-label="Eliminar Pan de campo de masa madre" data-ic="borrar" data-open="confirm"></button></div></div></li>
+    <li class="card item"><div class="top"><span class="thumb" data-ic="catalogo"></span><div class="txt"><b>Docena de medialunas</b><p class="hint">De manteca, recién horneadas.</p><p>$ 6.000 <span class="pill">Facturas</span></p></div></div>
+      <div class="acts"><label class="switch"><input type="checkbox" role="switch" checked aria-label="Mostrar en la web: Docena de medialunas">En la web</label><div><button class="btn ghost icon" aria-label="Editar Docena de medialunas" data-ic="editar" data-open="form"></button><button class="btn ghost icon" aria-label="Eliminar Docena de medialunas" data-ic="borrar" data-open="confirm"></button></div></div></li>
+    <li class="card item off"><div class="top"><span class="thumb" data-ic="catalogo"></span><div class="txt"><b>Torta de chocolate por encargo</b><p class="hint">Para 12 personas. Pedila con dos días.</p><p>$ 28.000 <span class="pill">Tortas</span></p></div></div>
+      <div class="acts"><label class="switch"><input type="checkbox" role="switch" aria-label="Mostrar en la web: Torta de chocolate por encargo">En la web</label><div><button class="btn ghost icon" aria-label="Editar Torta de chocolate por encargo" data-ic="editar" data-open="form"></button><button class="btn ghost icon" aria-label="Eliminar Torta de chocolate por encargo" data-ic="borrar" data-open="confirm"></button></div></div></li>
+  </ul>
+
+  <div class="items" data-s="1" role="status"><span class="sr">Cargando tus productos…</span>
+    <div class="card item" aria-hidden="true"><div class="top"><span class="thumb"></span><div class="txt" style="display:grid;gap:10px"><div class="sk" style="width:60%"></div><div class="sk"></div><div class="sk" style="width:30%"></div></div></div></div>
+    <div class="card item" aria-hidden="true"><div class="top"><span class="thumb"></span><div class="txt" style="display:grid;gap:10px"><div class="sk" style="width:45%"></div><div class="sk"></div><div class="sk" style="width:30%"></div></div></div></div>
+  </div>
+
+  <div class="box" data-s="2"><h2>Todavía no cargaste productos</h2><p>Empezá por el que más vendés: con el nombre alcanza, la foto y el precio los podés sumar después.</p><button class="btn" data-ic="mas" data-open="form">Agregar el primero</button></div>
+
+  <div class="alert" data-s="3" role="alert" data-ic="alerta"><div><strong>No pudimos cargar tus productos</strong><p>No se cambió nada de lo que tenías. Revisá tu conexión y probá de nuevo.</p><button class="btn out" data-go="0">Reintentar</button></div></div>
+</div></main>
+
+<div class="bar" role="region" aria-label="Guardar y publicar" data-s="0"><p>Guardado, pero todavía no se ve en tu web<small>Cuando quieras, publicalo.</small></p><a class="btn" href="publicar.html" style="text-decoration:none">Publicar mis cambios</a></div>
+
+<dialog class="form" id="form" aria-labelledby="ft">
+  <div class="dh"><h2 id="ft">Producto</h2><button class="btn ghost icon" aria-label="Cerrar" data-close data-ic="x"></button></div>
+  <div class="db">
+    <div class="field"><span class="lbl">Foto</span><div class="drop"><input class="file sr" type="file" id="foto" accept="image/*"><label class="btn out" for="foto" data-ic="publicar">Elegir foto</label><span class="hint">JPG, PNG, WebP o GIF, hasta 5 MB.</span></div></div>
+    <div class="field"><label for="n">Nombre</label><input id="n" value="Pan de campo de masa madre" aria-describedby="nh"><p class="hint" id="nh">26 / 80 caracteres</p></div>
+    <div class="field"><label for="d">Descripción</label><input id="d" value="Fermentación de 24 horas, corteza crocante." aria-describedby="dh"><p class="hint" id="dh">43 / 500 caracteres</p></div>
+    <div class="two"><div class="field"><label for="p">Precio (obligatorio para publicar)</label><input id="p" inputmode="decimal" value="4200"></div><div class="field"><label for="c">Categoría</label><input id="c" value="Panes"></div></div>
+    <div class="field"><label for="o">Orden</label><input id="o" inputmode="numeric" value="1"></div>
+  </div>
+  <div class="df"><button class="btn ghost" data-close>Cancelar</button><button class="btn" data-close>Guardar cambios</button></div>
+</dialog>
+<dialog class="form" id="confirm" aria-labelledby="ct" style="max-width:420px">
+  <div class="dh"><h2 id="ct">¿Eliminar este producto?</h2><button class="btn ghost icon" aria-label="Cerrar" data-close data-ic="x"></button></div>
+  <p>Esta acción no se puede deshacer.</p>
+  <div class="df"><button class="btn out" data-close>Cancelar</button><button class="btn del" data-close>Eliminar</button></div>
+</dialog>
+<script src="shell.js"></script>
+</body>
+</html>

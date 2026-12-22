@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta: Publicar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="base.css">
+</head>
+<body data-active="publicar" data-states="Con cambios sin publicar,Consultando el estado,Faltan datos,Publicando,Publicada y al día,Falló la publicación,Nunca publicada,Error al consultar" data-pills="sin,sin,sin,pub,dia,mal,sin,sin">
+<main><div class="wrap" style="max-width:672px">
+  <div><h1>Publicar</h1><p class="sub">Guardar no actualiza tu web. Para que se vea lo que cambiaste, publicalo desde acá.</p></div>
+
+  <section class="card" aria-labelledby="et"><h2 id="et">Estado de tu web</h2>
+    <div data-s="0" class="alert warn" data-ic="alerta"><div><strong>Tenés cambios guardados que todavía no se ven</strong><p>Tu web muestra la versión del 12/12/2026, 18:40.</p></div></div>
+    <div data-s="1" role="status"><span class="sr">Consultando el estado…</span><div class="sk" style="width:70%"></div><div class="sk" style="width:45%;margin-top:10px"></div></div>
+    <div data-s="2" class="alert" role="alert" data-ic="alerta"><div><strong>No se publicó nada: hay 2 datos para corregir</strong><ul><li>Falta elegir a dónde lleva el botón principal. <a href="../directions/a.html">Ir a Mi negocio</a></li><li>El WhatsApp tiene que tener solo números, con código de país. <a href="../directions/a.html">Ir a Mi negocio</a></li></ul></div></div>
+    <p data-s="3" role="status" class="alert warn" data-ic="giro" data-c="spin"><span><strong style="display:block">Estamos actualizando tu web</strong>Suele tardar menos de un minuto. Podés seguir trabajando en otra sección.</span></p>
+    <div data-s="4" class="alert ok" role="status" data-ic="ok"><div><strong>Tu web está al día</strong><p>Publicada el 22/12/2026, 10:15.</p></div></div>
+    <div data-s="5" class="alert" role="alert" data-ic="alerta"><div><strong>Datos guardados, la web aún no se actualizó</strong><p>Tu web sigue mostrando la versión anterior. Probá de nuevo; si vuelve a fallar, avisá a la agencia.</p></div></div>
+    <p data-s="6">Todavía no publicaste tu web. Cuando lo hagas, acá vas a ver la fecha y el estado.</p>
+    <div data-s="7" class="alert" role="alert" data-ic="alerta"><div><strong>No pudimos consultar el estado</strong><p>Tu web no cambió. Probá de nuevo en unos minutos.</p><button class="btn out" data-go="0">Reintentar</button></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button class="btn" data-s="0 2 6" data-go="3" data-ic="publicar">Publicar mis cambios</button>
+      <button class="btn" data-s="1 3 7" aria-disabled="true">Publicar mis cambios</button>
+      <button class="btn" data-s="5" data-go="3" data-ic="publicar">Reintentar</button>
+    </div>
+    <p class="hint" data-s="4">No hay cambios para publicar.</p>
+  </section>
+</div></main>
+<script src="shell.js"></script>
+</body>
+</html>

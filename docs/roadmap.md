@@ -1,0 +1,32 @@
+# Roadmap — Admin panel — Pylar Labs
+La línea a seguir. Una línea por resultado; el detalle vive en `odd/tasks/`. Estar aquí no autoriza a implementar: eso lo pide la persona.
+Origen: `persona` (lo pidió, aquí o en su Notion), `existente` (ya estaba en el código) o `propuesta` (idea del agente, aprobada).
+Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-servicio.md`.
+
+**Meta:** un cliente de cualquiera de los cuatro templates (landing, portfolio, profesional, restaurante) edita y publica su web desde el panel, sin ayuda de la agencia y sin poder ver ni tocar datos de otro cliente.
+
+## Hecho
+- [x] R1 El cliente edita los datos de su landing con los límites del contrato · origen: existente · specs 001 y 003
+- [x] R2 El cliente publica su landing y el panel confirma cuando está en línea · origen: existente · spec 002
+- [x] R3 Cada cliente ve y edita solo lo suyo · origen: existente · spec 004
+- [x] R4 La agencia da de alta y borra clientes desde el panel · origen: existente · specs 005 y 006
+
+## Ahora
+- [ ] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (T1-T4 hechas; faltan T5 en navegador y T6) · listo cuando: una publicación real desde el panel deja `zz-portfolio-prueba` en READY y las pantallas se recorrieron en escritorio y 375 px
+
+## Siguiente
+- [ ] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · depende de: R5 · listo cuando: publicación real en un sitio de prueba y `npm run test` y `test:db` en verde
+- [ ] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · depende de: R6 · listo cuando: lo mismo que R6 con un sitio restaurante
+- [ ] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y el panel avisa de sus límites · origen: persona · depende de: R5 · listo cuando: un sitio Catálogo con más de 20 productos recibe el aviso y el cliente no puede cambiarse el plan
+
+## Después
+- [ ] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, como promete el plan Catálogo · origen: persona · trabajo en los templates
+- [ ] R10 Dar de alta un sitio crea solo su repositorio, su proyecto de Vercel y sus datos de entrega · origen: persona
+- [ ] R11 El panel sale a producción en `admin.pylarlabs.com` con base, correo y claves propias · origen: persona · decisiones diferidas por la persona el 2026-11-26
+
+## Propuestas del agente (sin aprobar)
+- P1 Definir qué pasa con la web de un cliente que se da de baja · problema: borrar un cliente no despublica su web ni archiva su repositorio · evidencia: `src/lib/clients/delete.ts` y Notion, que no dice nada de bajas · esfuerzo: S
+- P2 Decidir si «formulario → email» se implementa o se quita de la oferta · problema: el plan Esencial lo promete y los templates usan WhatsApp · evidencia: Notion «Planes y precios» y `MEMORY.md` de los templates · esfuerzo: M
+
+## Descartado (y por qué)
+- E-commerce con pagos online y chatbot con IA: fuera del alcance v2 de Notion; el chatbot queda como extra futuro.
