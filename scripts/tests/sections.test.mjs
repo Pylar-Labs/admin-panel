@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { examplesFor } from '../../src/lib/examples.ts'
 import { sectionsFor, mainImageOnly, COMMON_SECTIONS } from '../../src/lib/sections.ts'
+import { planUsage } from '../../src/lib/plan-usage.ts'
 
 test('template aún desconocido: ni Servicios, ni Testimonios, ni Catálogo', () => {
   assert.deepEqual(COMMON_SECTIONS, ['negocio', 'imagenes', 'redes', 'publicar', 'cuenta'])
@@ -42,6 +43,25 @@ test('S14: restaurante sin servicios ni testimonios; «Página propia» solo con
   for (const plan of [undefined, null, 'esencial', 'catalogo']) assert.deepEqual(sectionsFor('restaurante', plan), base, String(plan))
   assert.deepEqual(sectionsFor('restaurante', 'negocio'), ['negocio', 'imagenes', 'catalogo', 'pagina', 'redes', 'publicar', 'cuenta'])
   assert.deepEqual(sectionsFor('landing', 'negocio'), LANDING)
+})
+
+test('limites-por-plan S4: con Esencial el catálogo solo se ve si quedan productos activos (ante la duda, se ve)', () => {
+  const without = LANDING.filter((s) => s !== 'catalogo')
+  for (const t of ['landing', 'profesional']) {
+    assert.deepEqual(sectionsFor(t, 'esencial', false), without, t)
+    assert.deepEqual(sectionsFor(t, 'esencial', true), LANDING, t)
+    assert.deepEqual(sectionsFor(t, 'esencial'), LANDING, t)
+  }
+  for (const plan of [null, 'catalogo', 'negocio']) assert.deepEqual(sectionsFor('landing', plan, false), LANDING, String(plan))
+})
+
+test('limites-por-plan S3: texto del contador de productos activos', () => {
+  assert.equal(planUsage(null, 'landing', 60), null)
+  assert.deepEqual(planUsage('catalogo', 'landing', 12), { text: '12 de 20 productos activos', over: false })
+  assert.deepEqual(planUsage('catalogo', 'restaurante', 20), { text: '20 de 20 platos activos', over: false })
+  assert.deepEqual(planUsage('negocio', 'portfolio', 51), { text: '51 de 50 proyectos activos: 1 más de lo que permite tu plan', over: true })
+  assert.deepEqual(planUsage('esencial', 'landing', 1), { text: '1 producto activo: tu plan Esencial no incluye productos', over: true })
+  assert.deepEqual(planUsage('esencial', 'landing', 0), { text: '0 productos activos: tu plan Esencial no incluye productos', over: false })
 })
 
 test('S14: los ejemplos de restaurante hablan de comida', () => {

@@ -26,6 +26,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { afterRead, type LoadState } from '@/lib/site-load'
+import { planUsage } from '@/lib/plan-usage'
+import { sectionsFor } from '@/lib/sections'
+import { useCatalogShown } from '@/hooks/useCatalogShown'
+import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { AlertCircle, Plus, Pencil, Trash2 } from 'lucide-react'
 import type { Product, SiteConfig } from '@/types/database'
 
@@ -86,6 +90,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
   const categories = ['all', ...Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[]))]
   const filtered = filter === 'all' ? items : items.filter((i) => i.category === filter)
+  // Solo con la lista leída: un «0 de 20» mientras carga sería falso.
+  const usage = products.status === 'ready' ? planUsage(config?.plan, template, items.filter((i) => i.active === true).length) : null
 
   function openNew() {
     setEditing(null)
@@ -181,7 +187,15 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </Button>
       </div>
 
-      <SectionIssues section="catalogo" refreshKey={saved || savedCatalog} />
+      {usage && (
+        <p role="status" className={`flex items-start gap-2 text-sm ${usage.over ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+          {usage.over && <AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />}
+          {usage.text}
+        </p>
+      )}
+
+      {/* La clave cambia con cada cambio guardado (también activar, desactivar y borrar): el aviso no queda viejo. */}
+      <SectionIssues section="catalogo" refreshKey={`${saved}|${savedCatalog}|${JSON.stringify(items)}`} />
 
       <form onSubmit={handleSaveCatalog}>
         <Card>
@@ -392,6 +406,13 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   )
 }
 
+// Esencial entra solo si le quedan productos activos. Se decide al abrir: desactivar el último no cierra la pantalla.
+function CatalogoAccess({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
+  const shown = useCatalogShown(siteId, config?.plan)
+  if (shown === null) return <p role="status" className="text-sm text-muted-foreground">Cargando…</p>
+  return sectionsFor(config?.template, config?.plan, shown).includes('catalogo') ? <CatalogoEditor siteId={siteId} config={config} /> : <SectionNotUsed />
+}
+
 export default function CatalogoPage() {
-  return <SiteConfigGate>{(siteId, config) => <CatalogoEditor siteId={siteId} config={config} />}</SiteConfigGate>
+  return <SiteConfigGate>{(siteId, config) => <CatalogoAccess siteId={siteId} config={config} />}</SiteConfigGate>
 }

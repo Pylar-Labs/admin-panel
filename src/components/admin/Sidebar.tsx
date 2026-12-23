@@ -18,6 +18,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSiteTemplate } from '@/hooks/useSiteTemplate'
+import { useCatalogShown } from '@/hooks/useCatalogShown'
+import { useUser } from '@/hooks/useUser'
 import { COMMON_SECTIONS, sectionsFor } from '@/lib/sections'
 import { sectionLabel } from '@/lib/publish/locate-errors'
 
@@ -39,7 +41,10 @@ type Access = { isAdmin: boolean; hasClient: boolean }
 function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void } & Access) {
   const pathname = usePathname()
   const { template, plan } = useSiteTemplate()
-  const visible = template ? sectionsFor(template, plan) : COMMON_SECTIONS
+  const { siteId } = useUser()
+  // Mientras no se sabe, el catálogo no se muestra: así el menú no lo enseña para quitarlo después.
+  const catalogShown = useCatalogShown(siteId, plan, pathname) ?? false
+  const visible = template ? sectionsFor(template, plan, catalogShown) : COMMON_SECTIONS
   const siteItems = NAV_ITEMS.filter((i) => visible.some((s) => i.href === `/admin/${s}`)).map((i) => (i.href === '/admin/catalogo' ? { ...i, label: sectionLabel('catalogo', template) } : i))
   // Admin: «Clientes» siempre; las secciones de datos solo con un cliente elegido. Cliente: el menú de siempre.
   const items = isAdmin

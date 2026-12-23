@@ -11,9 +11,10 @@ export const mainImageOnly = (template: string | null | undefined) => template =
 export const COMMON_SECTIONS: SectionId[] = ALL.filter((s) => s !== 'catalogo' && !Object.values(UNUSED).some((hidden) => hidden.includes(s)))
 
 // Template ausente o desconocido = landing (los sitios existentes no tienen la columna todavía).
-export const sectionsFor = (template: string | null | undefined, plan?: string | null): SectionId[] => {
+export const sectionsFor = (template: string | null | undefined, plan?: string | null, hasActiveProducts = true): SectionId[] => {
   const hidden = template && Object.hasOwn(UNUSED, template) ? UNUSED[template] : []
-  const shown = ALL.filter((s) => !hidden.includes(s))
+  // Esencial no incluye catálogo, pero con productos activos de antes se muestra para poder desactivarlos.
+  const shown = ALL.filter((s) => !hidden.includes(s) && !(s === 'catalogo' && plan === 'esencial' && !hasActiveProducts))
   // La «Página propia» es de Negocio+ y va después del menú.
   if (template === 'restaurante' && plan === 'negocio') shown.splice(shown.indexOf('catalogo') + 1, 0, 'pagina')
   return shown
