@@ -14,14 +14,14 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 - [x] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 1, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
 - [x] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
 - [x] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · `odd/tasks/panel-multi-template.md` (parte 3, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
+- [x] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y no puede publicar si supera sus límites · origen: persona · `odd/tasks/limites-por-plan.md` (verificada el 2026-12-23 con un bloqueo y una publicación reales; en la rama, sin subir a GitHub)
 
 ## Ahora
-- [ ] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y no puede publicar si supera sus límites · origen: persona · `odd/tasks/limites-por-plan.md` · listo cuando: un sitio Catálogo con más de 20 productos activos no puede publicar, ve por qué, y el cliente no puede cambiarse el plan
+- [ ] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, con aviso de cookies, como promete el plan Catálogo · origen: persona · `odd/tasks/seo-y-analitica.md` · trabajo en los templates · listo cuando: una web publicada tiene las etiquetas con su dominio real, y la analítica no carga nada hasta que el visitante acepta
 
 ## Siguiente
 
 ## Después
-- [ ] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, como promete el plan Catálogo · origen: persona · trabajo en los templates
 - [ ] R10 Dar de alta un sitio crea solo su repositorio, su proyecto de Vercel y sus datos de entrega · origen: persona
 - [ ] R11 El panel sale a producción en `admin.pylarlabs.com` con base, correo y claves propias · origen: persona · decisiones diferidas por la persona el 2026-11-26
 

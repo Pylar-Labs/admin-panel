@@ -1,6 +1,6 @@
 # ODD limites-por-plan
-Estado: T1-T3 escritas, falta T4 · Rama: feature/panel-multi-template · Entrega: ask-on-risk
-Siguiente paso: T4 (recorrido en curso con «ZZ Prueba Planes»; borrarlo al final).
+Estado: hecha · Rama: feature/panel-multi-template · Entrega: ask-on-risk
+Siguiente paso: ninguno. La rama sigue sin subir a GitHub.
 
 Contexto: R8 del roadmap. `site_config.plan` (`esencial` | `catalogo` | `negocio` | nulo) ya existe y un cliente no puede cambiarlo (`site_config_plan_guard`, migración `20261222020000`, aplicada). Hoy solo lo usa restaurante. No hace falta migración.
 
@@ -17,7 +17,7 @@ Contexto: R8 del roadmap. `site_config.plan` (`esencial` | `catalogo` | `negocio
 - [x] T1 (S1, S2, S3, S6, S7) riesgo:high ruta:delegada {archivos: src/lib/clients/plan.ts o equivalente, src/lib/publish/**, sus tests} commit: ae80f4c  — topes, bloqueo en el servidor y mensaje. High: decide qué sale a la web.
 - [x] T2 (S5, S7) riesgo:high ruta:delegada {archivos: src/lib/clients/**, src/app/admin/clientes/**, sus tests} commit: ae80f4c  — plan en el alta y cambio de plan. High: autorización.
 - [x] T3 (S3, S4) riesgo:medium ruta:delegada {archivos: src/lib/sections.ts, src/components/admin/Sidebar.tsx, src/app/admin/{catalogo,publicar}/**, sus tests} commit: d6d945e  — lo que ve el cliente.
-- [ ] T4 (S1-S6) riesgo:medium ruta:delegada {archivos: ninguno} commit: —  — recorrido en navegador; crear un cliente de prueba necesita aprobación.
+- [x] T4 (S1-S6) riesgo:medium ruta:delegada {archivos: ninguno} commit: —  — recorrido en navegador; crear un cliente de prueba necesita aprobación.
 
 ## Verification
 - `npx tsc --noEmit` · `npm run lint` · `npm run test` · `npm run build`
@@ -35,4 +35,7 @@ Contexto: R8 del roadmap. `site_config.plan` (`esencial` | `catalogo` | `negocio
 - L6 (T2 escrita, 2026-12-22, sin commit): `changePlan` en `src/lib/clients/plan.ts`, `plansFor` por template, `changePlanAction`, plan en el alta, «Sin plan» en la lista y diálogo de cambio. Implementer: test 251/251, tsc 0, lint 0 errores, build OK. Dos expectativas cambiadas por S5 (fuera de restaurante el plan elegido ahora se guarda). Falta `test:db`. Security en curso; T3 en curso a la vez, en archivos distintos.
 - L7 (T2 revisada y T3 escrita, 2026-12-22, sin commit): security LISTO, sin hallazgos; por lectura, la base se confirma con `test:db`. Aceptado: una publicación en vuelo mientras se baja el plan puede salir con el anterior. T3: contador (`plan-usage.ts`), aviso que se refresca con cada cambio de la lista, Esencial oculta el catálogo salvo con activos (`useCatalogShown.ts`). Implementer: test 253/253, tsc 0, lint 0 errores, build OK. Pendiente: `test:db` (persona), commits y T4 (ambos necesitan aprobación). Plan de T4: cliente profesional de prueba (admite Esencial) conectado a `zz-profesional-prueba`, que ya está en el token.
 - L8 (2026-12-22/23): `test:db` 163/163 corrido por la persona, incluidos «el cambio de plan escribe solo `plan`» y «el cliente no puede cambiar su plan». La persona autorizó los commits, el alta de «ZZ Prueba Planes» (Profesional, Catálogo, `site_id` `af72cef2-a99c-4551-8141-c23d3ff6977a`), publicar en `zz-profesional-prueba` y borrar el cliente al final. Alta hecha con un solo envío; planes por template correctos en el formulario; sitio conectado por la persona. T4 en curso.
+- L9 (T4 parcial, 2026-12-23, verifier): con 21 activos en Catálogo el servidor bloquea con el texto de S3, enlace al catálogo y SHA sin cambios; crear el 21 no se bloquea; diálogo de cambio de plan usable con teclado y a 375, Cancelar no cambia nada; Negocio+ muestra «21 de 50»; la fila pasa a «Activo» al recargar (resuelve la duda de L43 de `panel-multi-template`). ABIERTO: un recorrido dice que el interruptor de activo no guardó y otro que sí; y con Esencial, publicar no mostró aviso (el SHA no cambió). Se está reproduciendo. El sitio de prueba no tenía servicios, que el contrato exige. No publicado aún con 20.
+- L10 (T4 HECHA, 2026-12-23, verifier): el interruptor SÍ guarda (cuatro combinaciones: clic y teclado, 1280 y 375, con POST 200 y persistencia); el fallo de L9 no se reprodujo. Catálogo: con 21 bloquea; con 20 publica en ~22 s, commit `0676185` en `zz-profesional-prueba`, solo `site.data.json`, 20 productos. Esencial con 20 activos: aviso literal de S3 en ~3,6 s y sin commit; al desactivar todos no echa de la pantalla y después Catálogo desaparece del menú y por URL sale el aviso. Sin comprobar: Publicar bloqueado a 375 en captura. Sin corregir: con 0 activos, mientras sigue en la pantalla, dice «0 productos activos: tu plan Esencial no incluye productos».
+- L11 (2026-12-23): «ZZ Prueba Planes» borrado desde el panel a pedido de la persona; queda solo «test», sin cambios. No se consultó el almacenamiento. El repo y el proyecto `zz-profesional-prueba` se conservan.
 - L3 (fuera de alcance, sin definir en ninguna fuente): add-on de +10 productos, páginas por plan (los templates tienen las que tienen), fotos, servicios, Cal.com como add-on, panel como add-on de Esencial.
