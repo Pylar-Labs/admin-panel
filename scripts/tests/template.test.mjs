@@ -5,6 +5,7 @@ import { describe, test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
+import { changePlan } from '../../src/lib/clients/plan.ts'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -73,6 +74,14 @@ describe('template por sitio (S1)', () => {
     assert.ifError((await ctx.svc.from('site_config').update({ plan: 'negocio' }).eq('site_id', ctx.site)).error)
     assert.equal(await plan(), 'negocio')
     assert.ok((await ctx.svc.from('site_config').update({ plan: 'otro' }).eq('site_id', ctx.site)).error)
+  })
+
+  test('límites S5: el cambio de plan del panel escribe solo `plan`, y un sitio inexistente es un error', async () => {
+    const row = async () => (await ctx.svc.from('site_config').select('*').eq('site_id', ctx.site).single()).data
+    const before = await row()
+    assert.deepEqual(await changePlan(ctx.svc, ctx.site, 'esencial'), { status: 'changed', plan: 'esencial' })
+    assert.deepEqual(await row(), { ...before, plan: 'esencial' })
+    assert.equal((await changePlan(ctx.svc, `${ctx.site}-no-existe`, 'negocio')).status, 'not_found')
   })
 
   test('la agencia (clave de servidor) sí fija el template, y solo valores permitidos', async () => {

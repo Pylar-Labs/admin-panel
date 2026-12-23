@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/supabase/require-admin'
 import { makeDeployReader } from '@/lib/clients/server-deps'
 import { deleteClient, type DeleteResult } from '@/lib/clients/delete'
 import { listClients,onboardClient, type ClientRow, type OnboardInput, type OnboardResult } from '@/lib/clients/onboarding'
+import { changePlan, type ChangePlanResult } from '@/lib/clients/plan'
 
 const FORBIDDEN_DELETE = (message: string): DeleteResult => ({ status: 'failed', message, left: [] })
 const FORBIDDEN_FAIL =(message: string): OnboardResult => ({ status: 'failed', message, left: [] })
@@ -33,6 +34,13 @@ export async function deleteClientAction(siteId: string): Promise<DeleteResult> 
   // Solo el id del sitio elegido; lo demás lo decide el servidor.
   const admin = createAdminClient()
   return deleteClient(admin, String(siteId ?? ''), makeDeployReader(admin))
+}
+
+export async function changePlanAction(siteId: string, plan: string): Promise<ChangePlanResult> {
+  const auth = await requireAdmin()
+  if (!auth.ok) return { status: 'failed', message: auth.message }
+  // El plan se valida en el servidor contra el template guardado del sitio.
+  return changePlan(createAdminClient(), siteId, plan)
 }
 
 export async function listClientsAction(): Promise<{ ok: true; clients: ClientRow[] } | { ok: false; message: string }> {

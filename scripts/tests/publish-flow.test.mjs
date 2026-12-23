@@ -705,6 +705,113 @@ test('S13: la galería se lee solo en restaurante; cada template lee sus tablas'
   for (const t of ['landing', 'profesional', undefined]) assert.deepEqual(tablesFor(t), ['services', 'products', 'testimonials'])
 })
 
+// ── limites-por-plan T1 ────────────────────────────────────────────────────
+
+const items = (n, over = {}) => Array.from({ length: n }, (_, i) => dish(`p${i}`, 'Entradas', i, { description: 'd', image_url: 'https://x/a.png', image_alt: 'a', ...over }))
+const inactive = items(1, { id: 'off', slug: 'off', active: false })
+const planRows = (template, plan, products) => {
+  const rows = template === 'portfolio' ? portfolioRows() : template === 'restaurante' ? restaurantRows() : template === 'profesional' ? professionalRows() : validRows()
+  return { ...rows, config: { ...rows.config, plan }, products }
+}
+const siteFor = (rows) => make({ webVersion: VALIDATORS[rows.config.template ?? 'landing'].SCHEMA_VERSION, rows })
+
+test('límites S2: tope de productos activos por plan; los inactivos no cuentan y sin plan no hay tope', async () => {
+  const cases = [['catalogo', items(20), 'saved'], ['catalogo', items(21), 'errors'], ['catalogo', [...items(20), ...inactive], 'saved'], ['negocio', items(50), 'saved'], ['negocio', items(51), 'errors'], ['esencial', items(1), 'errors'], ['esencial', inactive, 'saved'], [null, items(60), 'saved']]
+  for (const [plan, products, status] of cases) {
+    const r = await publish(siteFor(planRows('landing', plan, products)))
+    assert.equal(r.status, status, `${plan} ${products.length}: ${JSON.stringify(r.errors)}`)
+  }
+})
+
+test('límites S1: bloqueado no guarda versión, no escribe ni despliega y libera el bloqueo', async () => {
+  const m = siteFor(planRows('landing', 'catalogo', items(21)))
+  m.state.unchanged = true
+  assert.equal((await publish(m)).status, 'errors')
+  for (const call of ['saveVersion', 'writeData', 'trigger']) assert.ok(!m.state.calls.includes(call), call)
+  assert.deepEqual(m.state.row.published_data, { anterior: true })
+  assert.deepEqual([m.state.row.status, m.state.row.locked_at], ['published', null])
+})
+
+test('límites S3: el mensaje usa la palabra del template, en singular o plural, y enlaza al catálogo', async () => {
+  const over = async (template, plan, n) => (await publish(siteFor(planRows(template, plan, items(n))))).errors.map((e) => [e.message, e.locations])
+  const at = (field) => [{ section: 'catalogo', field }]
+  assert.deepEqual(await over('landing', 'catalogo', 23), [['Tu plan Catálogo permite hasta 20 productos activos y tenés 23. Desactivá 3 o pedile a la agencia pasar de plan.', at('Lista de productos')]])
+  assert.deepEqual(await over('restaurante', 'catalogo', 21), [['Tu plan Catálogo permite hasta 20 platos activos y tenés 21. Desactivá 1 o pedile a la agencia pasar de plan.', at('Lista de platos')]])
+  assert.deepEqual(await over('portfolio', 'negocio', 51), [['Tu plan Negocio+ permite hasta 50 proyectos activos y tenés 51. Desactivá 1.', at('Lista de proyectos')]])
+  assert.deepEqual(await over('profesional', 'esencial', 1), [['Tu plan Esencial no incluye productos y tenés 1 producto activo. Desactivalo o pedile a la agencia pasar de plan.', at('Lista de productos')]])
+  assert.deepEqual(await over('landing', 'esencial', 3), [['Tu plan Esencial no incluye productos y tenés 3 productos activos. Desactivalos o pedile a la agencia pasar de plan.', at('Lista de productos')]])
+})
+
+test('límites S3: el tope sale junto con los errores del contrato, y los avisos de sección dan lo mismo', async () => {
+  const rows = planRows('landing', 'catalogo', items(21))
+  rows.config.business_name = ''
+  const r = await publish(siteFor(rows))
+  assert.deepEqual(r.errors.map((e) => e.code), ['required', 'plan_limit'])
+  const { deps } = make()
+  assert.deepEqual(sectionIssues(deps, rows, 'catalogo'), r.errors.filter((e) => e.code === 'plan_limit'))
+  assert.deepEqual(sectionIssues(deps, rows, 'negocio'), r.errors.filter((e) => e.code === 'required'))
+})
+
+// Publica sin plan con un fallo de entrega y deja el sitio listo para reintentar.
+async function failedDelivery(rows) {
+  const m = siteFor(rows)
+  m.state.failCommit = true
+  assert.equal((await publish(m)).status, 'deploy_failed')
+  m.state.failCommit = false
+  m.state.calls.length = 0
+  return m
+}
+const retryWith = (m, plan) => {
+  m.state.rows = { ...m.state.rows, config: { ...m.state.rows.config, plan } }
+  return retryDeploy('s', 'user-1', m.deps)
+}
+const assertNotSent = (m) => {
+  for (const call of ['writeData', 'trigger']) assert.ok(!m.state.calls.includes(call), call)
+  assert.deepEqual([m.state.row.status, m.state.row.locked_at], ['deploy_failed', null])
+}
+
+test('límites S6: el reintento no envía una versión que el plan actual no permite', async () => {
+  const extra_page = { slug: 'historia', title: 'Historia', blocks: [{ title: 'T', text: 'x' }] }
+  const negocio = planRows('restaurante', 'negocio', items(1))
+  negocio.config.extra_page = extra_page
+  for (const [rows, plan] of [[planRows('landing', 'negocio', items(21)), 'catalogo'], [planRows('restaurante', null, items(21)), 'catalogo'], [negocio, 'catalogo']]) {
+    const m = await failedDelivery(rows)
+    assert.deepEqual(await retryWith(m, plan), { status: 'not_configured', message: 'La última versión guardada incluye contenido que tu plan actual no permite. Publicá de nuevo.' })
+    assertNotSent(m)
+  }
+})
+
+test('límites S6/S7: el reintento sí envía lo que entra en el plan actual o no tiene plan', async () => {
+  for (const [plan, n] of [['catalogo', 20], [null, 60]]) {
+    const m = await failedDelivery(planRows('landing', null, items(n)))
+    assert.equal((await retryWith(m, plan)).status, 'saved', String(plan))
+  }
+})
+
+test('límites S6: una versión guardada con forma inesperada no cumple el plan y no deja el bloqueo tomado', async () => {
+  for (const published of [{ menu: { categories: {} } }, { menu: { categories: [null] } }, { menu: { categories: [{ dishes: {} }] } }, { products: {} }, { products: 'x' }]) {
+    const m = await failedDelivery(validRows())
+    m.state.row.published_data = published
+    assert.equal((await retryWith(m, 'catalogo')).status, 'not_configured', JSON.stringify(published))
+    assertNotSent(m)
+  }
+})
+
+test('límites S6: si no se puede leer el plan, el reintento no envía ni deja el bloqueo tomado', async () => {
+  for (const loadRows of [async () => { throw new Error('db') }, async () => null]) {
+    const m = await failedDelivery(validRows())
+    m.deps.loadRows = loadRows
+    assert.deepEqual(await retryDeploy('s', 'user-1', m.deps), { status: 'unavailable', message: 'No se pudo publicar. Intentá de nuevo en unos minutos.' })
+    assertNotSent(m)
+  }
+})
+
+test('límites S7: sin plan, los cuatro templates publican como hoy aunque pasen los topes', async () => {
+  for (const template of ['landing', 'portfolio', 'profesional', 'restaurante']) {
+    assert.equal((await publish(siteFor(planRows(template, null, items(60))))).status, 'saved', template)
+  }
+})
+
 test('S5: las columnas de restaurante no cambian lo que publican los otros tres templates', () => {
   const extra = { plan: 'negocio', about_image_url: 'https://x/n.png', about_image_alt: 'a', menu_button_mode: 'pedir', directions_url: 'https://x', extra_page: { slug: 'a' } }
   for (const template of ['landing', 'portfolio', 'profesional']) {

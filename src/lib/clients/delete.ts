@@ -20,7 +20,7 @@ const L_FILES = 'las imágenes del cliente'
 const L_ROWS = 'los datos del negocio y todo lo que depende de ellos'
 
 // Solo letras, números, punto, guion y guion bajo; nunca vacío, `.` ni `..`: el id nunca puede salir de su carpeta.
-const validId = (id: string) => /^[A-Za-z0-9._-]+$/.test(id) && id !== '.' && id !== '..'
+export const validId =(id: string) => /^[A-Za-z0-9._-]+$/.test(id) && id !== '.' && id !== '..'
 
 const failed = (left: string[]): DeleteResult => ({
   status: 'failed',

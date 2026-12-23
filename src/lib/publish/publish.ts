@@ -4,6 +4,7 @@ import { buildSiteData } from './build-site-data.ts'
 import type { SiteRows } from './build-site-data.ts'
 import { locateErrors, errorsForSection } from './locate-errors.ts'
 import type { ContractError, LocatedError, Section } from './locate-errors.ts'
+import { itemWords, planLimitMessage } from '../clients/template.ts'
 
 const LOCK_MS = 10 * 60_000 // una publicación sin terminar se libera a los 10 minutos (RF-7)
 export const MSG_SAVED_NOT_LIVE = 'Datos guardados, la web aún no se actualizó.'
@@ -54,11 +55,41 @@ export function resolveContract(deps: Pick<Deps, 'schemaVersion' | 'validate' | 
   return contract
 }
 
-// Problemas de lo guardado respecto del contrato del template, filtrados por la sección que se abre (RF-12).
+// Todo lo que impide publicar: errores del contrato y tope del plan. Lo usan el aviso y el bloqueo, para que no difieran.
+function publishIssues(rows: SiteRows, errors: ContractError[], { data, sources }: ReturnType<typeof buildSiteData>): LocatedError[] {
+  const { plan, template } = rows.config
+  const located = locateErrors(errors, data, sources, template)
+  // `sources` tiene una entrada por producto que sale publicado, o sea por cada uno activo.
+  const message = planLimitMessage(plan, template, Object.values(sources).filter((s) => s.table === 'products').length)
+  if (!message) return located
+  return [...located, {
+    path: template === 'restaurante' ? 'menu' : 'products', code: 'plan_limit', message,
+    locations: [{ section: 'catalogo', field: `Lista de ${itemWords(template)[1]}` }],
+  }]
+}
+
+// Problemas de lo guardado respecto del contrato del template y del plan, filtrados por la sección que se abre (RF-12).
 export function sectionIssues(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'byTemplate'>, rows: SiteRows, section: Section): LocatedError[] {
   const contract = resolveContract(deps, rows.config.template)
-  const { data, sources } = buildSiteData(rows)
-  return errorsForSection(locateErrors(contract.validate(data).errors, data, sources, rows.config.template), section)
+  const built = buildSiteData(rows)
+  return errorsForSection(publishIssues(rows, contract.validate(built.data).errors, built), section)
+}
+
+// ¿La versión ya guardada entra en el plan ACTUAL? Puede haber bajado desde que se publicó.
+function fitsPlan(published: Record<string, unknown>, { plan, template }: SiteRows['config']): boolean {
+  if (!plan) return true
+  const { products, menu, page, plan: publishedPlan } = published as {
+    products?: unknown; menu?: { categories?: unknown } | null; page?: unknown; plan?: string
+  }
+  if (plan !== 'negocio' && (publishedPlan === 'negocio' || page !== undefined)) return false
+  // Una forma inesperada no se puede contar: no cumple (nunca lanza ni cuenta 0).
+  const lists: unknown[] = products === undefined ? [] : [products]
+  if (menu !== undefined) {
+    if (!Array.isArray(menu?.categories)) return false
+    lists.push(...menu.categories.map((c: { dishes?: unknown } | null) => c?.dishes))
+  }
+  if (!lists.every(Array.isArray)) return false
+  return !planLimitMessage(plan, template, lists.flat().length)
 }
 
 const isMissingCredentials = (e: unknown) => e instanceof Error && e.name === 'MissingCredentials'
@@ -125,9 +156,11 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
     if (!rows) return web !== deps.schemaVersion ? await mismatch(deps.schemaVersion) : await abort({ status: 'no_config', message: NO_CONFIG })
     const contract = resolveContract(deps, rows.config.template)
     if (web !== contract.schemaVersion) return await mismatch(contract.schemaVersion)
-    const { data, sources } = buildSiteData(rows)
+    const built = buildSiteData(rows)
+    const { data } = built
     const report = contract.validate(data)
-    if (!report.ok) return await abort({ status: 'errors', errors: locateErrors(report.errors, data, sources, rows.config.template) })
+    const issues = publishIssues(rows, report.errors, built)
+    if (!report.ok || issues.length) return await abort({ status: 'errors', errors: issues })
     try {
       await deps.saveVersion(siteId, { published_data: data, published_schema_version: report.schemaVersion, published_at: nowIso, published_by: userId })
     } catch {
@@ -145,7 +178,7 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
   }
 }
 
-// Reintenta la entrega de la última versión guardada, sin volver a validar (RF-9).
+// Reintenta la entrega de la última versión guardada, sin volver a validar el contrato (RF-9); el plan sí se comprueba.
 export async function retryDeploy(siteId: string, _userId: string, deps: Deps): Promise<PublishResult> {
   const nowMs = deps.now()
   const nowIso = new Date(nowMs).toISOString()
@@ -157,6 +190,20 @@ export async function retryDeploy(siteId: string, _userId: string, deps: Deps): 
   if (!row.published_data || !row.github_repo) {
     await deps.restore(siteId, prev)
     return { status: 'not_configured', message: 'No hay datos guardados para reintentar. Publicá de nuevo.' }
+  }
+  let config: SiteRows['config']
+  try {
+    const rows = await deps.loadRows(siteId)
+    if (!rows) throw new Error('sin configuración: no se puede leer el plan')
+    config = rows.config
+  } catch (e) {
+    logFailure('entregar', siteId, e)
+    await deps.restore(siteId, prev)
+    return { status: 'unavailable', message: UNAVAILABLE }
+  }
+  if (!fitsPlan(row.published_data, config)) {
+    await deps.restore(siteId, prev)
+    return { status: 'not_configured', message: 'La última versión guardada incluye contenido que tu plan actual no permite. Publicá de nuevo.' }
   }
   return deliver(siteId, row, row.published_data, deps, nowIso)
 }

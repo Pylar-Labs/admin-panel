@@ -176,8 +176,11 @@ describe('alta de clientes (spec 005)', () => {
     await nothingLeft(email('tpl-bad'), nb)
   })
 
-  test('S12: un restaurante guarda su plan (Catálogo por defecto); en otro template no se guarda plan', async () => {
-    for (const [tag, input, plan] of [['r-def', { template: 'restaurante' }, 'catalogo'], ['r-neg', { template: 'restaurante', plan: 'negocio' }, 'negocio'], ['r-land', { template: 'landing', plan: 'negocio' }, null]]) {
+  test('límites S5: el alta guarda el plan elegido; sin plan, restaurante queda en Catálogo y los demás sin plan', async () => {
+    const np = name('plan-no-ofrecido')
+    assert.equal((await onboardClient(ctx.ok, { email: email('plan-no-ofrecido'), businessName: np, template: 'portfolio', plan: 'esencial' })).status, 'invalid')
+    await nothingLeft(email('plan-no-ofrecido'), np)
+    for (const [tag, input, plan] of [['r-def', { template: 'restaurante' }, 'catalogo'], ['r-neg', { template: 'restaurante', plan: 'negocio' }, 'negocio'], ['r-land', { template: 'landing', plan: 'esencial' }, 'esencial'], ['r-sin', { template: 'profesional' }, null]]) {
       const n = name(tag)
       const r = await onboardClient(ctx.ok, { email: email(tag), businessName: n, ...input })
       assert.equal(r.status, 'created', JSON.stringify(r))
@@ -288,6 +291,7 @@ describe('alta de clientes (spec 005)', () => {
     assert.equal(pending.businessName, name('lista'))
     assert.equal(pending.email, mail)
     assert.equal(pending.status, 'pendiente')
+    assert.equal(pending.plan, null)
     const password = randomUUID()
     const [user] = await usersOf(mail)
     const { error } = await ctx.svc.auth.admin.updateUserById(user.id, { password, email_confirm: true })
