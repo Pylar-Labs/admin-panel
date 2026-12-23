@@ -13,12 +13,12 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 
 - [x] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 1, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
 - [x] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
+- [x] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · `odd/tasks/panel-multi-template.md` (parte 3, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
 
 ## Ahora
-- [ ] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · `odd/tasks/panel-multi-template.md` (parte 3, T12-T14) · listo cuando: publicación real en un sitio de prueba y `npm run test` y `test:db` en verde
+- [ ] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y no puede publicar si supera sus límites · origen: persona · `odd/tasks/limites-por-plan.md` · listo cuando: un sitio Catálogo con más de 20 productos activos no puede publicar, ve por qué, y el cliente no puede cambiarse el plan
 
 ## Siguiente
-- [ ] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y el panel avisa de sus límites · origen: persona · depende de: R5 · listo cuando: un sitio Catálogo con más de 20 productos recibe el aviso y el cliente no puede cambiarse el plan
 
 ## Después
 - [ ] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, como promete el plan Catálogo · origen: persona · trabajo en los templates
