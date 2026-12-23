@@ -12,3 +12,9 @@ export function loadState<T>(key: string | null, result: LoadResult<T> | null): 
   if (!key || result?.key !== key) return { status: 'loading' }
   return result.ok ? { status: 'ready', data: result.data } : { status: 'error' }
 }
+
+// Listas que se releen tras guardar (`data` nulo = la lectura falló): un fallo no borra lo ya leído ni pasa por «vacío».
+export function afterRead<T>(previous: LoadState<T>, data: T | null): LoadState<T> {
+  if (data !== null) return { status: 'ready', data }
+  return previous.status === 'ready' ? previous : { status: 'error' }
+}

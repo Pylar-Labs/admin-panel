@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { unwrapRead, loadState } from '../../src/lib/site-load.ts'
+import { unwrapRead, loadState, afterRead } from '../../src/lib/site-load.ts'
 
 const src = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8')
 
@@ -35,4 +35,11 @@ test('cargando / error / listo, solo con la respuesta del pedido actual', () => 
   assert.deepEqual(loadState('a#1', { key: 'a#0', ok: false }), { status: 'loading' }, 'reintento')
   assert.deepEqual(loadState('a#0', { key: 'a#0', ok: false }), { status: 'error' })
   assert.deepEqual(loadState('a#0', ok), { status: 'ready', data: null })
+})
+
+test('S14: una lista solo está «ready» si se leyó; un fallo es error y no borra lo ya leído', () => {
+  assert.deepEqual(afterRead({ status: 'loading' }, null), { status: 'error' })
+  assert.deepEqual(afterRead({ status: 'loading' }, []), { status: 'ready', data: [] })
+  const ready = { status: 'ready', data: ['a'] }
+  assert.deepEqual(afterRead(ready, null), ready)
 })

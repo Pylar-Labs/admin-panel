@@ -260,3 +260,19 @@ test('restaurante: los destinos que ofrece la pantalla son exactamente los que a
   assert.deepEqual([...offered].sort(), [...anchorError('#zzz').expected].sort())
   for (const href of offered) assert.equal(anchorError(href), undefined, href)
 })
+
+test('S11.1: los avisos de restaurante nombran el campo como se llama en pantalla', () => {
+  const screen = {
+    'gallery[0].alt': 'Texto alternativo de la foto',
+    'menu.categories[0].dishes[0].image.alt': 'Texto alternativo de la foto',
+    'menu.categories[0].dishes[0].image': 'Foto del plato',
+    'menu.buttonMode': 'Modo del botón de cada plato',
+    'page.slug': 'Dirección de la página',
+    'page.title': 'Título de la página',
+    schedule: 'Horarios de atención',
+    'location.address': 'Dirección del local',
+    'location.mapEmbedUrl': 'Mapa de Google Maps',
+    'location.directionsUrl': 'Enlace de «Cómo llegar»',
+  }
+  for (const [path, field] of Object.entries(screen)) assert.equal(located(path, 'empty').locations[0].field, field, path)
+})

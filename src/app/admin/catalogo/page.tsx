@@ -24,7 +24,9 @@ import { isOverMaxItems, needsFullUrl } from '@/lib/contract/limits'
 import { makeSlug } from '@/lib/slug'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { afterRead, type LoadState } from '@/lib/site-load'
+import { AlertCircle, Plus, Pencil, Trash2 } from 'lucide-react'
 import type { Product, SiteConfig } from '@/types/database'
 
 const EMPTY_FORM = { name: '', description: '', price: '', category: '', order: 0, image_url: '', link: '', image_alt: '', featured: false }
@@ -47,7 +49,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const noun = portfolio ? 'proyecto' : restaurant ? 'plato' : 'producto'
   const Noun = portfolio ? 'Proyecto' : restaurant ? 'Plato' : 'Producto'
   const settingsTitle = portfolio ? 'Ajustes de proyectos' : restaurant ? 'Ajustes del menú' : 'Ajustes del catálogo'
-  const [items, setItems] = useState<Product[]>([])
+  const [products, setProducts] = useState<LoadState<Product[]>>({ status: 'loading' })
+  const items = products.status === 'ready' ? products.data : []
   const [filter, setFilter] = useState<string>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -67,11 +70,19 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [isPendingCatalog, startCatalogTransition] = useTransition()
 
   // El estado se guarda dentro de un .then, no dentro del efecto.
-  const load = useCallback(() => getProducts(siteId).then(setItems), [siteId])
+  const load = useCallback(() => getProducts(siteId).then(
+    (data) => setProducts((previous) => afterRead(previous, data)),
+    () => setProducts((previous) => afterRead(previous, null)),
+  ), [siteId])
 
   useEffect(() => {
-    getProducts(siteId).then(setItems)
-  }, [siteId])
+    load()
+  }, [load])
+
+  function retryLoad() {
+    setProducts({ status: 'loading' })
+    load()
+  }
 
   const categories = ['all', ...Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[]))]
   const filtered = filter === 'all' ? items : items.filter((i) => i.category === filter)
@@ -243,7 +254,18 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </div>
       )}
 
-      {filtered.length === 0 ? (
+      {products.status === 'loading' ? (
+        <p role="status" className="text-sm text-muted-foreground">Cargando…</p>
+      ) : products.status === 'error' ? (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>No pudimos cargar tus {noun}s</AlertTitle>
+          <AlertDescription>
+            <p>Revisá tu conexión y probá de nuevo.</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={retryLoad}>Reintentar</Button>
+          </AlertDescription>
+        </Alert>
+      ) : filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
           {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : restaurant ? 'El menú está vacío. ¡Agregá el primer plato!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
         </p>
@@ -262,8 +284,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <div className="h-16 w-16 shrink-0 rounded-lg bg-zinc-100" />
               )}
               <div className="flex-1 min-w-0 pb-7">
-                <div className="flex items-start justify-between gap-1">
-                  <p className="truncate text-sm font-medium text-zinc-900">{item.name}</p>
+                <div className={`flex items-start justify-between gap-1${restaurant ? ' flex-wrap' : ''}`}>
+                  <p className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-zinc-900`}>{item.name}</p>
                   {restaurant && item.featured && <Badge variant="outline" className="shrink-0 text-xs">Destacado</Badge>}
                   {item.category && <Badge variant="secondary" className="shrink-0 text-xs">{item.category}</Badge>}
                 </div>

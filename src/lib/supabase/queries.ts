@@ -109,12 +109,12 @@ export async function deleteService(id: string): Promise<{ error: string | null 
 
 export async function getProducts(siteId: string): Promise<Product[]> {
   const supabase = createClient()
-  const { data } = await supabase
+  const result = await supabase
     .from('products')
     .select('*')
     .eq('site_id', siteId)
     .order('order', { ascending: true })
-  return data ?? []
+  return unwrapRead<Product[]>(result) ?? [] // una lectura fallida lanza: nunca se confunde con «sin productos»
 }
 
 export async function upsertProduct(
