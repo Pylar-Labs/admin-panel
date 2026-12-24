@@ -49,6 +49,7 @@ const CASES = {
   inconsistent_category: withProducts([prod(1, { category: 'Ropa' }), prod(2, { category: 'ropa' })]),
   too_many_categories: withProducts(Array.from({ length: 13 }, (_, i) => prod(i, { category: `Cat ${i}` }))),
   unknown_anchor: (d) => { d.hero.ctaPrimary.href = '#productos' },
+  invalid_analytics_id: (d) => { d.analytics = { ga4Id: 'g-abc123' } },
 }
 // `invalid_value` es la salida de respaldo del validador para un tipo de problema de Zod que no tiene código propio:
 // con datos JSON normales no se puede provocar (se probaron listas, objetos, textos y números mal tipados: todos dan

@@ -118,6 +118,31 @@ export const UI_TEXT = {
   },
 };
 
+// Aviso de cookies: solo se usa en webs con analítica. `messageAds` es el texto cuando además hay Meta Pixel.
+export const CONSENT_TEXT: Record<Language, Record<"message" | "messageAds" | "accept" | "reject" | "preferences", string>> = {
+  es: {
+    message: "Esta web usa cookies para medir las visitas.",
+    messageAds: "Esta web usa cookies para medir las visitas y la publicidad.",
+    accept: "Aceptar",
+    reject: "Rechazar",
+    preferences: "Preferencias de cookies",
+  },
+  en: {
+    message: "This site uses cookies to measure visits.",
+    messageAds: "This site uses cookies to measure visits and advertising.",
+    accept: "Accept",
+    reject: "Reject",
+    preferences: "Cookie preferences",
+  },
+  pt: {
+    message: "Este site usa cookies para medir as visitas.",
+    messageAds: "Este site usa cookies para medir as visitas e a publicidade.",
+    accept: "Aceitar",
+    reject: "Recusar",
+    preferences: "Preferências de cookies",
+  },
+};
+
 // Rellena los marcadores {name}, {product}… de un mensaje. Un marcador sin valor queda como está.
 // Usa una función de reemplazo para que `$&` y similares del valor no se interpreten.
 export function fill(template: string, values: Record<string, string>): string {

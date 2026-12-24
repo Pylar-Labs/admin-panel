@@ -10,9 +10,15 @@ import type { Language } from "./ui-text.ts";
 import { CURRENCIES, CURRENCY_DECIMALS } from "./price-format.ts";
 import type { Currency } from "./price-format.ts";
 
-export const SCHEMA_VERSION = "1.0";
+export const SCHEMA_VERSION = "1.1";
 
 export const CHANGELOG: { version: string; changes: string[] }[] = [
+  {
+    version: "1.1",
+    changes: [
+      "Nuevo campo opcional `analytics`: `ga4Id` (Google Analytics 4) y `metaPixelId` (Meta Pixel), cada uno opcional y con formato estricto (`invalid_analytics_id`). Con alguno de los dos la web muestra el aviso de cookies y no carga nada de Google ni de Meta hasta que el visitante acepta. Sin el campo, o vacío, la web no cambia. Los datos 1.0 siguen siendo válidos.",
+    ],
+  },
   {
     version: "1.0",
     changes: [
@@ -54,6 +60,7 @@ export const ERROR_CODES: { code: string; meaning: string }[] = [
   { code: "invalid_id", meaning: "Identificador de producto con caracteres no permitidos o fuera de 1 a 60." },
   { code: "invalid_url", meaning: "URL que no es http/https completa, con espacios, con credenciales o de más de 2000 caracteres." },
   { code: "invalid_calcom_url", meaning: "URL de Cal.com que no es `https://cal.com/...` ni `https://<subdominio>.cal.com/...` con ruta, o que lleva puerto, usuario, contraseña, espacios, barra invertida, caracteres de control o bidi, ruta vacía o que empieza por `//`, o de más de 2000 caracteres." },
+  { code: "invalid_analytics_id", meaning: "Identificador de analítica con formato inválido: `ga4Id` es `G-` y de 4 a 20 letras mayúsculas o números; `metaPixelId`, solo dígitos, de 5 a 20." },
   { code: "invalid_anchor", meaning: "Ancla interna con formato inválido (minúsculas, números y guiones)." },
   { code: "missing_contact_method", meaning: "Falta un email o un teléfono además del WhatsApp." },
   { code: "duplicate_id", meaning: "Identificador de producto repetido." },
@@ -214,6 +221,14 @@ const CalcomUrl = z.string().check((ctx) => {
   if (ctx.value.length > MAX_URL_LENGTH || !CALCOM_URL.test(ctx.value)) reject(ctx, "invalid_calcom_url");
 });
 
+// Analítica: formato estricto porque el identificador acaba en la web publicada y lo usa un script.
+const Ga4Id = z.string().check((ctx) => {
+  if (!/^G-[A-Z0-9]{4,20}$/.test(ctx.value)) reject(ctx, "invalid_analytics_id");
+});
+const MetaPixelId = z.string().check((ctx) => {
+  if (!/^[0-9]{5,20}$/.test(ctx.value)) reject(ctx, "invalid_analytics_id");
+});
+
 // ---------- Estructura ----------
 // Cada campo lleva su descripción: es la documentación del contrato (RF-35) y alimenta el
 // JSON Schema y el Markdown generados en `docs/`.
@@ -363,6 +378,11 @@ const Pages = z.strictObject({
   contact: z.boolean().optional().describe("Contacto en una página propia (por defecto no: va en Inicio)."),
 });
 
+const Analytics = z.strictObject({
+  ga4Id: Ga4Id.optional().describe("Identificador de Google Analytics 4 (opcional): `G-` y de 4 a 20 letras mayúsculas o números."),
+  metaPixelId: MetaPixelId.optional().describe("Identificador de Meta Pixel (opcional): solo dígitos, de 5 a 20."),
+});
+
 const CatalogConfig = z.strictObject({
   showPrice: z.boolean().optional().describe("Mostrar los precios (por defecto sí)."),
   currency: z
@@ -407,6 +427,9 @@ const buildSiteSchema = (relaxed: boolean) => z.strictObject({
   sections: SectionHeadings.optional().describe(
     "Títulos y subtítulos de las secciones de servicios, productos, testimonios y contacto (opcional). Sin título cada sección muestra uno neutro; sin subtítulo no se muestra ninguno.",
   ),
+  analytics: Analytics.optional().describe(
+    "Medición de visitas (opcional). Con algún identificador la web muestra un aviso de cookies y solo carga Google Analytics o Meta Pixel si el visitante acepta. Vacío equivale a ausente.",
+  ),
 });
 
 // Esquema del contrato, con los máximos de las listas (esquema JSON, documentación y tipo `SiteData`).
@@ -427,8 +450,10 @@ export const DEFAULT_CATALOG_CONFIG = {
 // Datos ya validados y completados: lo ausente equivale a vacío, para que las secciones lo omitan.
 export type ResolvedSite = Omit<
   SiteData,
-  "about" | "social" | "testimonials" | "products" | "productGridConfig" | "sections" | "language"
+  "about" | "social" | "testimonials" | "products" | "productGridConfig" | "sections" | "language" | "analytics"
 > & {
+  // Solo existe si hay al menos un identificador.
+  analytics?: SiteData["analytics"];
   // Idioma resuelto (es por defecto) y las traducciones de la interfaz fija en ese idioma.
   language: Language;
   ui: (typeof UI_TEXT)["es"];
@@ -453,7 +478,7 @@ export function applyDefaults(data: SiteData): ResolvedSite {
   const ui = UI_TEXT[language];
   // La moneda se resuelve aparte: no entra en `productGridConfig` resuelto (tests existentes lo comparan entero).
   const { currency: configCurrency, ...catalogRest } = copy.productGridConfig ?? {};
-  const { about, ...rest } = copy;
+  const { about, analytics, ...rest } = copy;
   const currency: Currency = configCurrency ?? "ARS";
   const sections = {} as ResolvedSite["sections"];
   for (const key of Object.keys(DEFAULT_SECTION_TITLES) as SectionKey[]) {
@@ -467,6 +492,7 @@ export function applyDefaults(data: SiteData): ResolvedSite {
     ui,
     currency,
     ...(about && { about: { ...about, highlights: about.highlights ?? [] } }),
+    ...((analytics?.ga4Id || analytics?.metaPixelId) && { analytics }),
     sections,
     social: copy.social ?? {},
     testimonials: copy.testimonials ?? [],
@@ -565,6 +591,8 @@ const CUSTOM_MESSAGES: Record<string, ((label: string, p: CustomParams) => strin
     `${l} debe ser una URL completa que empiece por http:// o https:// (sin espacios, sin usuario ni contraseña, hasta 2000 caracteres).`,
   invalid_calcom_url: (l) =>
     `${l} debe ser una URL de Cal.com con la forma https://cal.com/<ruta> o https://<subdominio>.cal.com/<ruta> (sin espacios, puerto, usuario ni contraseña, hasta 2000 caracteres).`,
+  invalid_analytics_id: (l) =>
+    `${l} no es un identificador válido (Google Analytics: "G-" y de 4 a 20 letras mayúsculas o números; Meta Pixel: solo dígitos, de 5 a 20).`,
   invalid_anchor: (l) =>
     `${l} debe ser un ancla en minúsculas, números y guiones (por ejemplo #contacto) o una URL http/https.`,
 };

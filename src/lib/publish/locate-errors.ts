@@ -187,6 +187,10 @@ export function locateErrors(errors: ContractError[], data: unknown, sources: Re
   const productLocations = (indexes: number[], suffix: string) => indexes.map((i) => itemField('products', i, suffix))
 
   return errors.map((e) => {
+    // La analítica la carga la agencia: no hay campo del panel al que mandar al cliente.
+    if (e.code === 'invalid_analytics_id' || /^analytics\b/.test(e.path)) {
+      return { path: e.path, code: e.code, message: 'La analítica de tu web tiene un dato que no es válido. Avisá a la agencia: solo ella puede corregirlo.', locations: [] }
+    }
     const index = Number(e.path.match(/^products\[(\d+)\]/)?.[1])
     let locations: Location[]
     switch (e.code) {

@@ -76,6 +76,9 @@ export interface SiteConfig {
   menu_button_mode: MenuButtonMode | null
   directions_url: string | null
   extra_page: ExtraPage | null
+  // Analítica; la carga la agencia, como `plan`
+  ga4_id: string | null
+  meta_pixel_id: string | null
 }
 
 export interface GalleryImage {

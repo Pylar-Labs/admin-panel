@@ -13,7 +13,7 @@ const GENERATED = new URL('../../src/lib/contract/contract.generated.ts', import
 // Campos de texto sin tope de caracteres en el contrato (formato propio o enum): no se exige límite.
 const NO_CHAR_LIMIT = new Set([
   'language', 'hero.ctaPrimary.href', 'hero.ctaSecondary.href', 'contact.whatsapp', 'contact.phone',
-  'services[].icon', 'products[].id', 'products[].image', 'productGridConfig.currency',
+  'services[].icon', 'products[].id', 'products[].image', 'productGridConfig.currency', 'analytics.ga4Id', 'analytics.metaPixelId',
 ])
 
 // Recorre el esquema y devuelve la ruta de cada campo de texto (listas con `[]`).
@@ -47,7 +47,7 @@ test('máximos de lista, íconos, idiomas, monedas y WhatsApp', () => {
   assert.deepEqual(c.languages, ['es', 'en', 'pt'])
   assert.deepEqual(c.currencies, ['ARS', 'USD', 'EUR', 'BRL', 'MXN', 'CLP', 'COP', 'PEN', 'UYU'])
   assert.deepEqual(c.whatsappDigits, { min: 8, max: 15 })
-  assert.equal(c.version, '2.3')
+  assert.equal(c.version, '2.4')
 })
 
 test('la copia generada coincide con una regeneración en vivo', () => {
@@ -56,14 +56,14 @@ test('la copia generada coincide con una regeneración en vivo', () => {
 
 test('el contrato de portfolio sale sin íconos y con su versión', () => {
   const c = buildContract('portfolio')
-  assert.equal(c.version, '1.0')
+  assert.equal(c.version, '1.1')
   assert.deepEqual(c.icons, [])
   assert.equal(c.maxItems.services, undefined)
 })
 
 test('el contrato de profesional sale con sus listas, íconos y versión', () => {
   const c = buildContract('profesional')
-  assert.equal(c.version, '1.0')
+  assert.equal(c.version, '1.1')
   assert.ok(c.icons.length > 0)
   assert.equal(c.maxItems['about.education'], 8)
   assert.equal(c.maxItems['about.experience'], 8)
@@ -78,7 +78,7 @@ const zodOf = (pkg) => JSON.parse(readFileSync(new URL(pkg, import.meta.url), 'u
 
 test('el contrato de restaurante sale sin productos ni íconos, con sus listas, monedas y versión', () => {
   const c = buildContract('restaurante')
-  assert.equal(c.version, '1.1')
+  assert.equal(c.version, '1.2')
   assert.deepEqual(c.icons, [])
   assert.ok(c.currencies.includes('ARS'))
   assert.equal(c.maxItems.gallery, 12)
@@ -107,10 +107,10 @@ test('la versión del contrato del validador copiado es la del template', () => 
   }
 })
 
-test('el validador de portfolio exporta validateSite y SCHEMA_VERSION 1.0 y el índice los reúne', async () => {
+test('el validador de portfolio exporta validateSite y SCHEMA_VERSION 1.1 y el índice los reúne', async () => {
   const mod = await import(vendorUrl('portfolio/content/site.schema.ts'))
   assert.equal(typeof mod.validateSite, 'function')
-  assert.equal(mod.SCHEMA_VERSION, '1.0')
+  assert.equal(mod.SCHEMA_VERSION, '1.1')
   assert.equal(lf(readFileSync(vendorUrl('index.ts'), 'utf8')), renderVendorIndex())
 })
 

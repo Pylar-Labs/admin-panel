@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { changePlan } from '../../src/lib/clients/plan.ts'
+import { setAnalytics } from '../../src/lib/clients/analytics.ts'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -82,6 +83,32 @@ describe('template por sitio (S1)', () => {
     assert.deepEqual(await changePlan(ctx.svc, ctx.site, 'esencial'), { status: 'changed', plan: 'esencial' })
     assert.deepEqual(await row(), { ...before, plan: 'esencial' })
     assert.equal((await changePlan(ctx.svc, `${ctx.site}-no-existe`, 'negocio')).status, 'not_found')
+  })
+
+  // Requiere además la migración 20261224010000.
+  test('analítica S10: el cliente no puede cambiar los identificadores; la agencia sí, y solo con formato válido', async () => {
+    const ids = async () => (await ctx.svc.from('site_config').select('ga4_id, meta_pixel_id').eq('site_id', ctx.site).single()).data
+    for (const values of [{ ga4_id: 'G-ABC123' }, { meta_pixel_id: '123456789' }]) {
+      const { error } = await ctx.client.from('site_config').update(values).eq('site_id', ctx.site)
+      assert.equal(error?.code, '42501', `esperaba el rechazo del trigger: ${error?.message}`)
+    }
+    assert.deepEqual(await ids(), { ga4_id: null, meta_pixel_id: null })
+    assert.equal((await setAnalytics(ctx.svc, ctx.site, 'G-ABC123', '123456789')).status, 'saved')
+    assert.deepEqual(await ids(), { ga4_id: 'G-ABC123', meta_pixel_id: '123456789' })
+    // Ya cargados: el cliente no los cambia, ni los quita, ni los pisa por upsert.
+    const { id } = (await ctx.svc.from('site_config').select('id').eq('site_id', ctx.site).single()).data
+    const table = () => ctx.client.from('site_config')
+    for (const values of [{ ga4_id: 'G-OTRO123' }, { meta_pixel_id: '987654321' }, { ga4_id: null }, { meta_pixel_id: null }]) {
+      const attempts = [table().update(values).eq('site_id', ctx.site), table().upsert({ id, site_id: ctx.site, ...values })]
+      for (const attempt of attempts) {
+        const { error } = await attempt
+        assert.equal(error?.code, '42501', `${JSON.stringify(values)}: ${error?.message}`)
+      }
+    }
+    assert.deepEqual(await ids(), { ga4_id: 'G-ABC123', meta_pixel_id: '123456789' })
+    for (const bad of [{ ga4_id: 'G-ABC123\n' }, { ga4_id: 'g-abc123' }, { meta_pixel_id: '12 345' }]) {
+      assert.equal((await ctx.svc.from('site_config').update(bad).eq('site_id', ctx.site)).error?.code, '23514', JSON.stringify(bad))
+    }
   })
 
   test('la agencia (clave de servidor) sí fija el template, y solo valores permitidos', async () => {

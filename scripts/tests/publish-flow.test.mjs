@@ -6,6 +6,7 @@ import { buildSiteData, tablesFor } from '../../src/lib/publish/build-site-data.
 import { visibleResult, formatPublishedAt } from '../../src/lib/publish/view.ts'
 import { createGithub } from '../../src/lib/publish/github.ts'
 import { createVercel, triggerDeploy } from '../../src/lib/publish/vercel.ts'
+import { locateErrors } from '../../src/lib/publish/locate-errors.ts'
 import * as landing from '../../src/lib/contract/vendor/landing/content/site.schema.ts'
 import * as portfolio from '../../src/lib/contract/vendor/portfolio/content/site.schema.ts'
 import * as profesional from '../../src/lib/contract/vendor/profesional/content/site.schema.ts'
@@ -32,20 +33,20 @@ const validRows = () => ({
 // Fábrica de dependencias falsas: `state` permite forzar cada falla y `state.calls` registra el orden de las llamadas.
 function make(over = {}) {
   const state = {
-    now: T0, calls: [], webVersion: '2.3', unchanged: false, failSave: false, failCommit: false, failHook: false, deployment: null, vercelThrows: false, rows: validRows(),
+    now: T0, calls: [], webVersion: '2.4', unchanged: false, failSave: false, failCommit: false, failHook: false, deployment: null, vercelThrows: false, rows: validRows(),
     row: {
       site_id: 's', deploy_hook: 'https://hook.example/x', github_repo: 'o/r', github_branch: 'main', vercel_project_id: 'prj', status: 'published', locked_at: null,
-      started_at: null, published_data: { anterior: true }, published_schema_version: '2.3', published_at: '2026-01-01T00:00:00.000Z', published_by: null, last_commit_sha: null, last_message: null,
+      started_at: null, published_data: { anterior: true }, published_schema_version: '2.4', published_at: '2026-01-01T00:00:00.000Z', published_by: null, last_commit_sha: null, last_message: null,
     },
     ...over,
   }
   const log = (name) => state.calls.push(name)
   const deps = {
     now: () => state.now,
-    schemaVersion: '2.3',
+    schemaVersion: '2.4',
     validate: (data) => { log('validate'); return validateSite(data) },
     byTemplate: {
-      landing: { schemaVersion: '2.3', validate: (data) => { log('validate'); return validateSite(data) } },
+      landing: { schemaVersion: '2.4', validate: (data) => { log('validate'); return validateSite(data) } },
       portfolio: { schemaVersion: VALIDATORS.portfolio.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.portfolio.validateSite(data) } },
       restaurante: { schemaVersion: VALIDATORS.restaurante.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.restaurante.validateSite(data) } },
       profesional: { schemaVersion:VALIDATORS.profesional.SCHEMA_VERSION, validate: (data) => { log('validate'); return VALIDATORS.profesional.validateSite(data) } },
@@ -82,7 +83,7 @@ test('RF-1: con datos válidos guarda la versión y entrega; queda «guardado»,
   const r = await publish(m)
   assert.equal(r.status, 'saved')
   assert.equal(m.state.row.status, 'saved')
-  assert.equal(m.state.row.published_schema_version, '2.3')
+  assert.equal(m.state.row.published_schema_version, '2.4')
   assert.equal(m.state.row.published_by, 'user-1')
   assert.equal(m.state.row.last_commit_sha, 'abc123')
   assert.equal(m.state.row.started_at, new Date(T0).toISOString())
@@ -123,7 +124,7 @@ test('RF-6: la versión del contrato de la web distinta bloquea e indica ambas',
   const m = make({ webVersion: '2.2' })
   const r = await publish(m)
   assert.equal(r.status, 'version_mismatch')
-  assert.match(r.message, /2\.3/)
+  assert.match(r.message, /2\.4/)
   assert.match(r.message, /2\.2/)
   assert.ok(!m.state.calls.includes('saveVersion') && !m.state.calls.includes('writeData'))
   assert.equal(m.state.row.status, 'published')
@@ -133,7 +134,7 @@ test('RF-6: si no se puede leer la versión de la web, también bloquea', async 
   const m = make({ webVersion: null })
   const r = await publish(m)
   assert.equal(r.status, 'version_mismatch')
-  assert.match(r.message, /2\.3/)
+  assert.match(r.message, /2\.4/)
   assert.ok(!m.state.calls.includes('saveVersion'))
 })
 
@@ -333,8 +334,8 @@ const portfolioRows = (config = {}) => {
   }
 }
 
-test('S2: sitio portfolio publica con el contrato 1.0: sin services/testimonials, con profession, link y showPrice', async () => {
-  const m = make({ webVersion: '1.0', rows: portfolioRows() })
+test('S2: sitio portfolio publica con el contrato 1.1: sin services/testimonials, con profession, link y showPrice', async () => {
+  const m = make({ webVersion: '1.1', rows: portfolioRows() })
   const r = await publish(m)
   assert.equal(r.status, 'saved')
   const data = JSON.parse(m.state.lastContent)
@@ -347,11 +348,11 @@ test('S2: sitio portfolio publica con el contrato 1.0: sin services/testimonials
   assert.equal(data.products[1].link, undefined)
   assert.equal(data.productGridConfig.showPrice, false)
   assert.equal(VALIDATORS.portfolio.validateSite(data).ok, true)
-  assert.equal(m.state.row.published_schema_version, '1.0')
+  assert.equal(m.state.row.published_schema_version, '1.1')
 })
 
 test('S2: portfolio sin profesión se bloquea con el error ubicado y sin commit', async () => {
-  const m = make({ webVersion: '1.0', rows: portfolioRows({ profession: '' }) })
+  const m = make({ webVersion: '1.1', rows: portfolioRows({ profession: '' }) })
   const r = await publish(m)
   assert.equal(r.status, 'errors')
   assert.ok(r.errors.some((e) => e.locations[0].field === 'Profesión'), JSON.stringify(r.errors))
@@ -372,12 +373,12 @@ test('S2: portfolio con la web en otra versión (2.3) bloquea con version_mismat
   const m = make({ webVersion: '2.3', rows: portfolioRows() })
   const r = await publish(m)
   assert.equal(r.status, 'version_mismatch')
-  assert.match(r.message, /1\.0/)
+  assert.match(r.message, /1\.1/)
   assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion') && m.state.calls.includes('restore'))
 })
 
 test('S2: template desconocido no publica (unavailable) y restaura', async () => {
-  const m = make({ webVersion: '1.0', rows: portfolioRows({ template: 'otro' }) })
+  const m = make({ webVersion: '1.1', rows: portfolioRows({ template: 'otro' }) })
   assert.equal((await publish(m)).status, 'unavailable')
   assert.ok(!m.state.calls.includes('writeData') && !m.state.calls.includes('saveVersion') && m.state.calls.includes('restore'))
 })
@@ -464,7 +465,7 @@ const professionalData = (config) => buildSiteData(professionalRows(config)).dat
 const issues = (config, section) => sectionIssues(make().deps, professionalRows(config), section).map((e) => `${e.path}:${e.locations[0].field}`)
 
 test('S8: sitio profesional publica un archivo válido para su contrato, con specialty y lo de la landing', async () => {
-  const m = make({ webVersion: '1.0', rows: professionalRows() })
+  const m = make({ webVersion: '1.1', rows: professionalRows() })
   assert.equal((await publish(m)).status, 'saved')
   const data = JSON.parse(m.state.lastContent)
   assert.equal(data.specialty, 'Kinesiología')
@@ -810,6 +811,69 @@ test('límites S7: sin plan, los cuatro templates publican como hoy aunque pasen
   for (const template of ['landing', 'portfolio', 'profesional', 'restaurante']) {
     assert.equal((await publish(siteFor(planRows(template, null, items(60))))).status, 'saved', template)
   }
+})
+
+// ── seo-y-analitica T7 ─────────────────────────────────────────────────────
+
+const TEMPLATE_NAMES = ['landing', 'portfolio', 'profesional', 'restaurante']
+const ids = { ga4_id: 'G-ABC123', meta_pixel_id: '123456789' }
+const published = (template, plan, columns) => {
+  const rows = planRows(template, plan, items(1))
+  return buildSiteData({ ...rows, config: { ...rows.config, ...columns } }).data
+}
+
+test('S10: analytics sale solo con Catálogo o Negocio+ y es válido para el contrato de cada template', () => {
+  for (const template of TEMPLATE_NAMES) {
+    for (const plan of ['catalogo', 'negocio']) {
+      const data = published(template, plan, ids)
+      assert.deepEqual(data.analytics, { ga4Id: 'G-ABC123', metaPixelId: '123456789' }, `${template} ${plan}`)
+      assert.deepEqual(VALIDATORS[template].validateSite(data).errors.filter((e) => e.path.startsWith('analytics')), [])
+    }
+    for (const plan of ['esencial', null, undefined]) assert.ok(!('analytics' in published(template, plan, ids)), `${template} ${plan}`)
+  }
+  assert.deepEqual(published('landing', 'catalogo', { ga4_id: 'G-ABC123', meta_pixel_id: null }).analytics, { ga4Id: 'G-ABC123' })
+})
+
+test('S7: sin identificadores (o sin las columnas) los cuatro templates publican lo mismo que antes', () => {
+  for (const template of TEMPLATE_NAMES) {
+    const before = published(template, 'catalogo', {})
+    assert.ok(!('analytics' in before), template)
+    for (const none of [null, '']) assert.deepEqual(published(template, 'catalogo', { ga4_id: none, meta_pixel_id: none }), before, template)
+  }
+})
+
+test('S11: un identificador con formato inválido se rechaza en los cuatro, con un aviso para la agencia y sin rutas', async () => {
+  const notice = 'La analítica de tu web tiene un dato que no es válido. Avisá a la agencia: solo ella puede corregirlo.'
+  const bad = [{ ga4_id: 'G-ABC123\n' }, { ga4_id: ' G-ABC123' }, { ga4_id: 'g-abc123' }, { meta_pixel_id: '12345\n' }, { meta_pixel_id: '12 345' }]
+  for (const template of TEMPLATE_NAMES) {
+    for (const columns of bad) {
+      const rows = planRows(template, 'catalogo', items(1))
+      Object.assign(rows.config, columns)
+      const r = await publish(siteFor(rows))
+      assert.equal(r.status, 'errors', `${template} ${JSON.stringify(columns)}`)
+      const hits = r.errors.filter((e) => e.path.startsWith('analytics'))
+      assert.deepEqual(hits.map((e) => [e.code, e.message, e.locations]), [['invalid_analytics_id', notice, []]])
+    }
+  }
+  // Cualquier otro problema bajo `analytics` avisa igual.
+  const [other] = locateErrors([{ path: 'analytics.otro', code: 'unknown_key', message: 'La clave "analytics.otro" no existe.' }], {}, {})
+  assert.deepEqual([other.message, other.locations], [notice, []])
+})
+
+test('S10: el reintento no envía analytics si el plan actual no la permite, incluso sin plan', async () => {
+  const rows = () => {
+    const r = planRows('landing', 'catalogo', items(1))
+    Object.assign(r.config, ids)
+    return r
+  }
+  for (const plan of ['esencial', null]) {
+    const m = await failedDelivery(rows())
+    // Con Esencial sobran además los productos: se quitan para probar solo la analítica.
+    delete m.state.row.published_data.products
+    assert.equal((await retryWith(m, plan)).status, 'not_configured', String(plan))
+    assertNotSent(m)
+  }
+  for (const plan of ['catalogo', 'negocio']) assert.equal((await retryWith(await failedDelivery(rows()), plan)).status, 'saved', plan)
 })
 
 test('S5: las columnas de restaurante no cambian lo que publican los otros tres templates', () => {

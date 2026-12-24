@@ -1,7 +1,7 @@
 // GENERADO por scripts/sync-contract.mjs desde ../template-*/docs/ — NO EDITAR (npm run contract:sync).
 export const CONTRACTS = {
   "landing": {
-    "version": "2.3",
+    "version": "2.4",
     "limits": {
       "name": {
         "max": 80,
@@ -178,7 +178,7 @@ export const CONTRACTS = {
     }
   },
   "portfolio": {
-    "version": "1.0",
+    "version": "1.1",
     "limits": {
       "name": {
         "max": 80,
@@ -321,7 +321,7 @@ export const CONTRACTS = {
     }
   },
   "profesional": {
-    "version": "1.0",
+    "version": "1.1",
     "limits": {
       "name": {
         "max": 80,
@@ -536,7 +536,7 @@ export const CONTRACTS = {
     }
   },
   "restaurante": {
-    "version": "1.1",
+    "version": "1.2",
     "limits": {
       "name": {
         "max": 80,

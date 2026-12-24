@@ -37,7 +37,9 @@ const EXPECTED_COLUMNS = {
     'language', 'about_title', 'about_body', 'about_stats', 'about_highlights', 'hero_cta_primary_label', 'hero_cta_primary_href', 'hero_cta_secondary_label', 'hero_cta_secondary_href', 'currency', 'show_prices', 'group_by_category', 'product_cta_label', 'section_titles',
     // panel-multi-template
     'template', 'profession', 'cv_url', 'hero_image_alt', 'about_education', 'about_experience', 'calcom_url', 'pages',
-    'plan', 'about_image_url', 'about_image_alt', 'menu_button_mode', 'directions_url', 'extra_page'],
+    'plan', 'about_image_url', 'about_image_alt', 'menu_button_mode', 'directions_url', 'extra_page',
+    // seo-y-analitica
+    'ga4_id', 'meta_pixel_id'],
   gallery: ['id', 'site_id', 'image_url', 'caption', 'order', 'active'],
   services: ['id', 'site_id', 'title', 'description', 'icon', 'order', 'active'],
   products: ['id', 'site_id', 'name', 'description', 'price', 'price_visible', 'category', 'image_url', 'whatsapp_message', 'order', 'active', 'slug', 'link', 'image_alt', 'featured'],

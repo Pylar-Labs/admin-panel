@@ -28,6 +28,11 @@ const nonEmptyList = <T>(list: T[] | null | undefined) => (list && list.length ?
 const credentials = (list: Credential[] | null | undefined) =>
   nonEmptyList(list?.map((c) => compact({ title: c?.title, place: c?.place, period: c?.period }) ?? {}))
 
+// La analítica es de Catálogo para arriba; con Esencial o sin plan se guarda pero no se publica.
+export const allowsAnalytics = (plan: SiteConfig['plan'] | undefined) => plan === 'catalogo' || plan === 'negocio'
+const analytics = ({ plan, ga4_id, meta_pixel_id }: SiteConfig) =>
+  allowsAnalytics(plan) ? compact({ ga4Id: ga4_id, metaPixelId: meta_pixel_id }) : undefined
+
 // Activos, por `order` (sin orden al final) y, si empatan, por id: el resultado no depende del orden en que llegan.
 function ordered<T extends { id: string; order: number | null; active: boolean | null }>(rows: T[]): T[] {
   return rows
@@ -104,6 +109,7 @@ export function buildSiteData(rows: SiteRows): { data: Obj; sources: Record<stri
       ctaLabel: config.product_cta_label,
     }),
     sections: Object.keys(sections).length ? sections : undefined,
+    analytics: analytics(config),
   })
   return { data: data ?? {}, sources }
 }
@@ -189,6 +195,7 @@ function buildRestaurant({ config, products, gallery }: SiteRows): { data: Obj; 
     gallery: nonEmptyList(ordered(gallery ?? []).map((g) => compact({ url: g.image_url, alt: g.caption }) ?? {})),
     page: negocio ? extraPage(config.extra_page) : undefined,
     sections,
+    analytics: analytics(config),
   })
   return { data: data ?? {}, sources }
 }

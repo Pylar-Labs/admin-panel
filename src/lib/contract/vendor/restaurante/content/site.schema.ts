@@ -9,9 +9,17 @@ import type { Language } from "./ui-text.ts";
 import { CURRENCIES, CURRENCY_DECIMALS } from "./price-format.ts";
 import type { Currency } from "./price-format.ts";
 
-export const SCHEMA_VERSION = "1.1";
+export const SCHEMA_VERSION = "1.2";
 
 export const CHANGELOG: { version: string; changes: string[] }[] = [
+  {
+    version: "1.2",
+    changes: [
+      "Compatible con 1.1 y 1.0: sin `analytics` la web no cambia (ni aviso de cookies ni JavaScript nuevo).",
+      "Nuevo campo opcional `analytics` (`{ ga4Id, metaPixelId }`, cada uno opcional): Google Analytics 4 y Meta Pixel, que solo se cargan si el visitante acepta el aviso de cookies. Objeto vacío equivale a ausente.",
+      "Código de error nuevo: `invalid_analytics_id`.",
+    ],
+  },
   {
     version: "1.1",
     changes: [
@@ -84,6 +92,7 @@ export const ERROR_CODES: { code: string; meaning: string }[] = [
   { code: "too_many_featured", meaning: "Más de 4 platos con `featured: true` en todo el menú." },
   { code: "invalid_slug", meaning: "Slug de la página libre con formato inválido (minúsculas, números y guiones simples, sin guion al inicio ni al final)." },
   { code: "reserved_slug", meaning: "Slug de la página libre igual a una ruta que el sitio ya usa o reserva: `menu`, `404` o `index`." },
+  { code: "invalid_analytics_id", meaning: "Identificador de analítica con formato inválido (`ga4Id`: `G-` y de 4 a 20 mayúsculas o números; `metaPixelId`: de 5 a 20 dígitos)." },
   { code: "invalid_value", meaning: "Valor no válido por otra razón." },
 ];
 
@@ -218,6 +227,16 @@ const HttpUrl = z.string().check((ctx) => {
 // Igual, pero solo https (mapa embebido).
 const HttpsUrl = z.string().check((ctx) => {
   if (!isHttpUrl(ctx.value) || !/^https:\/\//i.test(ctx.value)) reject(ctx, "invalid_https_url");
+});
+
+// Los identificadores de analítica acaban en un script: formato estricto.
+const analyticsId = (format: RegExp) =>
+  z.string().check((ctx) => {
+    if (!format.test(ctx.value)) reject(ctx, "invalid_analytics_id");
+  });
+const Analytics = z.strictObject({
+  ga4Id: analyticsId(/^G-[A-Z0-9]{4,20}$/).optional().describe("ID de medición de Google Analytics 4 (opcional): `G-` y de 4 a 20 letras mayúsculas o números."),
+  metaPixelId: analyticsId(/^[0-9]{5,20}$/).optional().describe("ID del Meta Pixel (opcional): de 5 a 20 dígitos."),
 });
 
 // Rutas que el sitio ya genera (`/menu/`, `/` = index) o reserva (`/404`). `_astro` (assets) no hace falta: el formato no admite "_".
@@ -446,6 +465,9 @@ const buildSiteSchema = (relaxed: boolean) => z.strictObject({
   sections: SectionHeadings.optional().describe(
     "Títulos y subtítulos de las secciones de menú, galería, ubicación y contacto (opcional). Sin título cada sección muestra uno neutro; sin subtítulo no se muestra ninguno.",
   ),
+  analytics: Analytics.optional().describe(
+    "Medición de visitas (opcional). Con algún identificador, la web muestra un aviso de cookies y solo carga la medición si el visitante acepta. Vacío equivale a ausente.",
+  ),
 });
 
 // Esquema del contrato, con los máximos de las listas (esquema JSON, documentación y tipo `SiteData`).
@@ -481,7 +503,7 @@ export type ResolvedSite = Omit<
 // títulos neutros de las secciones, y sustituye lo ausente por vacío (destacados, horarios, galería).
 // No rellena los subtítulos: lo que falta no se muestra.
 export function applyDefaults(data: SiteData): ResolvedSite {
-  const { location: given, ...copy } = structuredClone(data);
+  const { location: given, analytics, ...copy } = structuredClone(data);
   const language: Language = copy.language ?? "es";
   const ui = UI_TEXT[language];
   const buttonMode: ButtonMode = copy.menu.buttonMode ?? "consultar";
@@ -510,6 +532,8 @@ export function applyDefaults(data: SiteData): ResolvedSite {
       currency: copy.menu.currency ?? "ARS",
     },
     ...(location && { location }),
+    // Objeto vacío = sin analítica.
+    ...((analytics?.ga4Id || analytics?.metaPixelId) && { analytics }),
     schedule: copy.schedule ?? [],
     gallery: copy.gallery ?? [],
     sections,
@@ -608,6 +632,7 @@ const CUSTOM_MESSAGES: Record<string, ((label: string, p: CustomParams) => strin
   invalid_slug: (l) =>
     `${l} solo admite minúsculas, números y guiones simples (por ejemplo "nuestra-historia"), sin guion al inicio ni al final.`,
   reserved_slug: (l) => `${l} no puede ser ${RESERVED_SLUGS.map((s) => `"${s}"`).join(", ")}: son rutas que el sitio ya usa o reserva.`,
+  invalid_analytics_id: (l) => `${l} no tiene el formato esperado ("G-" y de 4 a 20 mayúsculas o números en ga4Id; de 5 a 20 dígitos en metaPixelId).`,
   invalid_anchor: (l) =>
     `${l} debe ser un ancla en minúsculas, números y guiones (por ejemplo #contacto) o una URL http/https.`,
 };

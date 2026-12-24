@@ -1,7 +1,8 @@
 // S1 (panel-multi-template): validación pura del template elegido en el alta.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseTemplate, parsePlan, plansFor, TEMPLATE_LABEL } from '../../src/lib/clients/template.ts'
+import { parseTemplate, parsePlan, parseAnalytics, plansFor, TEMPLATE_LABEL } from '../../src/lib/clients/template.ts'
+import { setAnalytics } from '../../src/lib/clients/analytics.ts'
 import { listClients } from '../../src/lib/clients/onboarding.ts'
 import { changePlan } from '../../src/lib/clients/plan.ts'
 
@@ -108,6 +109,45 @@ test('límites S5: la lista trae el plan guardado en todos los templates, o ning
   const rows = ['landing', 'portfolio', 'profesional', 'restaurante'].flatMap((t) => [site(t, 'negocio'), site(t)])
   const list = await listClients(fakeAdmin(rows), { all: async () => new Map() })
   assert.deepEqual(list.map((c) => c.plan), rows.map((r) => r.plan))
+})
+
+// seo-y-analitica T7: identificadores de analítica que carga la agencia.
+test('S11: parseAnalytics recorta, deja vacío = quitar y rechaza formatos inválidos', () => {
+  assert.deepEqual(parseAnalytics('  G-ABC123\n', ' 123456789 '), { ok: true, values: { ga4_id: 'G-ABC123', meta_pixel_id: '123456789' } })
+  assert.deepEqual(parseAnalytics('', '   '), { ok: true, values: { ga4_id: null, meta_pixel_id: null } })
+  assert.equal(parseAnalytics(`G-${'A'.repeat(20)}`, '1'.repeat(20)).ok, true)
+  for (const ga4 of ['g-abc123', 'G-abc123', 'G-ABC', `G-${'A'.repeat(21)}`, 'UA-12345', 'G-ABC 123', 'G-ABC123\nG-ABC123', 'G-ABC123<', undefined, null, 5]) {
+    assert.deepEqual(parseAnalytics(ga4, ''), { ok: false, message: 'El ID de Google Analytics 4 es «G-» seguido de 4 a 20 letras mayúsculas o números. Ejemplo: G-AB12CD34EF.' }, String(ga4))
+  }
+  for (const pixel of ['1234', '1'.repeat(21), '12 345', '12345a', '-12345', '12345\n6', undefined, 12345]) {
+    assert.deepEqual(parseAnalytics('', pixel), { ok: false, message: 'El ID del Meta Pixel son solo números, de 5 a 20. Ejemplo: 123456789012345.' }, String(pixel))
+  }
+})
+
+test('S10: guardar la analítica escribe solo esas dos columnas de ese sitio; vacío las quita', async () => {
+  const admin = fakeAdmin([site('landing')])
+  assert.deepEqual(await setAnalytics(admin, 'sitio-1', ' G-ABC123 ', ''), { status: 'saved', ga4Id: 'G-ABC123', metaPixelId: null })
+  assert.deepEqual(await setAnalytics(admin, 'sitio-1', '', ''), { status: 'saved', ga4Id: null, metaPixelId: null })
+  assert.deepEqual(admin.writes, [
+    { values: { ga4_id: 'G-ABC123', meta_pixel_id: null }, column: 'site_id', id: 'sitio-1' },
+    { values: { ga4_id: null, meta_pixel_id: null }, column: 'site_id', id: 'sitio-1' },
+  ])
+})
+
+test('S10: analítica con id o formato inválido no escribe; cero filas o un fallo de la base es un error', async () => {
+  for (const [id, ga4] of [['a/b', 'G-ABC123'], [undefined, 'G-ABC123'], ['sitio-1', 'G-abc']]) {
+    const admin = fakeAdmin([site('landing')])
+    assert.equal((await setAnalytics(admin, id, ga4, '')).status, 'invalid')
+    assert.deepEqual(admin.writes, [])
+  }
+  assert.deepEqual(await setAnalytics(fakeAdmin([site('landing')], { gone: true }), 'sitio-1', '', ''), { status: 'not_found', message: 'Ese cliente ya no existe.' })
+  assert.deepEqual(await setAnalytics(fakeAdmin([site('landing')], { writeError: true }), 'sitio-1', '', ''), { status: 'failed', message: 'No se pudo guardar la analítica. Intentá de nuevo.' })
+})
+
+test('S10: la lista dice qué identificadores tiene cada cliente, y funciona sin las columnas', async () => {
+  const rows = [{ ...site('landing'), ga4_id: 'G-ABC123', meta_pixel_id: '12345' }, site('landing')]
+  const list = await listClients(fakeAdmin(rows), { all: async () => new Map() })
+  assert.deepEqual(list.map((c) => [c.ga4Id, c.metaPixelId]), [['G-ABC123', '12345'], [null, null]])
 })
 
 test('S1: cualquier otro se rechaza', () => {

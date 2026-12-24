@@ -29,6 +29,8 @@ export type ClientRow = {
   status: 'pendiente' | 'activo' | 'sin_usuario'
   template: string
   plan: string | null // null = sin plan asignado
+  ga4Id: string | null
+  metaPixelId: string | null
   // Datos de entrega que se muestran al borrar (spec 006). Nunca el enlace de despliegue.
   repo: string | null
   projectId: string | null
@@ -158,6 +160,8 @@ export async function listClients(admin: SupabaseClient, deploys: DeployReader):
       businessName: c.business_name ?? '',
       template: c.template ?? 'landing',
       plan: c.plan ?? null,
+      ga4Id: c.ga4_id ?? null,
+      metaPixelId: c.meta_pixel_id ?? null,
       email: u?.email ?? null,
       status: !u ? 'sin_usuario' : u.last ? 'activo' : 'pendiente',
       repo: deployBySite.get(c.site_id)?.repo ?? null,

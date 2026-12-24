@@ -1,6 +1,6 @@
 // Flujo de publicación (spec 002). Lógica pura con las dependencias inyectadas (base, GitHub, Vercel, reloj), para
 // probarla sin red. NO importa nada del servidor: los adaptadores reales viven en `server-only` y se pasan desde la acción.
-import { buildSiteData } from './build-site-data.ts'
+import { allowsAnalytics, buildSiteData } from './build-site-data.ts'
 import type { SiteRows } from './build-site-data.ts'
 import { locateErrors, errorsForSection } from './locate-errors.ts'
 import type { ContractError, LocatedError, Section } from './locate-errors.ts'
@@ -77,10 +77,11 @@ export function sectionIssues(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'b
 
 // ¿La versión ya guardada entra en el plan ACTUAL? Puede haber bajado desde que se publicó.
 function fitsPlan(published: Record<string, unknown>, { plan, template }: SiteRows['config']): boolean {
-  if (!plan) return true
-  const { products, menu, page, plan: publishedPlan } = published as {
-    products?: unknown; menu?: { categories?: unknown } | null; page?: unknown; plan?: string
+  const { products, menu, page, plan: publishedPlan, analytics } = published as {
+    products?: unknown; menu?: { categories?: unknown } | null; page?: unknown; plan?: string; analytics?: unknown
   }
+  if (analytics !== undefined && !allowsAnalytics(plan)) return false
+  if (!plan) return true
   if (plan !== 'negocio' && (publishedPlan === 'negocio' || page !== undefined)) return false
   // Una forma inesperada no se puede contar: no cumple (nunca lanza ni cuenta 0).
   const lists: unknown[] = products === undefined ? [] : [products]

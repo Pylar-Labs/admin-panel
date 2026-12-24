@@ -10,9 +10,17 @@ import type { Language } from "./ui-text.ts";
 import { CURRENCIES, CURRENCY_DECIMALS } from "./price-format.ts";
 import type { Currency } from "./price-format.ts";
 
-export const SCHEMA_VERSION = "2.3";
+export const SCHEMA_VERSION = "2.4";
 
 export const CHANGELOG: { version: string; changes: string[] }[] = [
+  {
+    version: "2.4",
+    changes: [
+      "Nuevo campo opcional `analytics` en la raíz, con `ga4Id` (Google Analytics 4: `G-` y de 4 a 20 letras mayúsculas o números) y `metaPixelId` (Meta Pixel: de 5 a 20 dígitos), cada uno opcional. Un formato distinto se rechaza con el nuevo código `invalid_analytics_id`. Un objeto vacío equivale a no incluirlo.",
+      "Con algún identificador la web muestra un aviso de cookies propio en su idioma y un enlace al pie para cambiar la elección; nada de Google ni de Meta se carga hasta que el visitante acepta. Sin el campo la web no cambia.",
+      "Compatible con la 2.3, la 2.2, la 2.1 y la 2.0: los datos válidos en esas versiones siguen siéndolo.",
+    ],
+  },
   {
     version: "2.3",
     changes: [
@@ -84,6 +92,7 @@ export const ERROR_CODES: { code: string; meaning: string }[] = [
   { code: "invalid_id", meaning: "Identificador de producto con caracteres no permitidos o fuera de 1 a 60." },
   { code: "invalid_url", meaning: "URL que no es http/https completa, con espacios, con credenciales o de más de 2000 caracteres." },
   { code: "invalid_anchor", meaning: "Ancla interna con formato inválido (minúsculas, números y guiones)." },
+  { code: "invalid_analytics_id", meaning: "Identificador de Google Analytics 4 o de Meta Pixel con formato inválido." },
   { code: "missing_contact_method", meaning: "Falta un email o un teléfono además del WhatsApp." },
   { code: "duplicate_id", meaning: "Identificador de producto repetido." },
   { code: "inconsistent_category", meaning: "Categoría escrita distinto (mayúsculas o espacios) que otra ya usada." },
@@ -232,6 +241,13 @@ const Link = z.string().check((ctx) => {
     reject(ctx, "invalid_url");
   }
 });
+
+// Contrato 2.4: formato estricto porque estos valores acaban en un script de terceros.
+function analyticsId(pattern: RegExp) {
+  return z.string().check((ctx) => {
+    if (!pattern.test(ctx.value)) reject(ctx, "invalid_analytics_id");
+  });
+}
 
 // ---------- Estructura ----------
 // Cada campo lleva su descripción: es la documentación del contrato (RF-35) y alimenta el
@@ -393,6 +409,15 @@ const buildSiteSchema = (relaxed: boolean) => z.strictObject({
   sections: SectionHeadings.optional().describe(
     "Títulos y subtítulos de las secciones de servicios, productos, testimonios y contacto (opcional). Sin título cada sección muestra uno neutro; sin subtítulo no se muestra ninguno.",
   ),
+  analytics: z
+    .strictObject({
+      ga4Id: analyticsId(/^G-[A-Z0-9]{4,20}$/).optional().describe("Identificador de Google Analytics 4 (opcional): `G-` y de 4 a 20 letras mayúsculas o números."),
+      metaPixelId: analyticsId(/^[0-9]{5,20}$/).optional().describe("Identificador de Meta Pixel (opcional): solo dígitos, de 5 a 20."),
+    })
+    .optional()
+    .describe(
+      "Medición de visitas (opcional). Con algún identificador se muestra un aviso de cookies y nada se carga hasta aceptar. Un objeto vacío equivale a no incluirlo.",
+    ),
 });
 
 // Esquema del contrato, con los máximos de las listas (esquema JSON, documentación y tipo `SiteData`).
@@ -445,6 +470,8 @@ export function applyDefaults(data: SiteData): ResolvedSite {
     sections[key] = { title: given?.title ?? ui.nav[key] };
     if (given?.subtitle !== undefined) sections[key].subtitle = given.subtitle;
   }
+  // `analytics: {}` es como no tenerlo: así las plantillas solo preguntan si existe.
+  if (copy.analytics && !copy.analytics.ga4Id && !copy.analytics.metaPixelId) delete copy.analytics;
   return {
     ...copy,
     language,
@@ -549,6 +576,8 @@ const CUSTOM_MESSAGES: Record<string, ((label: string, p: CustomParams) => strin
     `${l} debe ser una URL completa que empiece por http:// o https:// (sin espacios, sin usuario ni contraseña, hasta 2000 caracteres).`,
   invalid_anchor: (l) =>
     `${l} debe ser un ancla en minúsculas, números y guiones (por ejemplo #contacto) o una URL http/https.`,
+  invalid_analytics_id: (l) =>
+    `${l} no tiene el formato esperado (Google Analytics 4: "G-" y letras mayúsculas o números; Meta Pixel: solo dígitos).`,
 };
 
 // Convierte un problema de Zod en un error con código estable y mensaje en español.

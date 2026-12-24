@@ -106,6 +106,31 @@ export const UI_TEXT = {
   },
 };
 
+// Aviso de cookies (solo con `analytics`). Va aparte para que la web sin analítica conserve sus textos.
+export const COOKIE_TEXT = {
+  es: {
+    text: "Esta web usa cookies para medir las visitas.",
+    textWithAds: "Esta web usa cookies para medir las visitas y la publicidad.",
+    accept: "Aceptar",
+    reject: "Rechazar",
+    preferences: "Preferencias de cookies",
+  },
+  en: {
+    text: "This site uses cookies to measure visits.",
+    textWithAds: "This site uses cookies to measure visits and advertising.",
+    accept: "Accept",
+    reject: "Reject",
+    preferences: "Cookie preferences",
+  },
+  pt: {
+    text: "Este site usa cookies para medir as visitas.",
+    textWithAds: "Este site usa cookies para medir as visitas e a publicidade.",
+    accept: "Aceitar",
+    reject: "Recusar",
+    preferences: "Preferências de cookies",
+  },
+} satisfies Record<Language, Record<string, string>>;
+
 // Rellena los marcadores {name}, {product}… de un mensaje. Un marcador sin valor queda como está.
 // Usa una función de reemplazo para que `$&` y similares del valor no se interpreten.
 export function fill(template: string, values: Record<string, string>): string {

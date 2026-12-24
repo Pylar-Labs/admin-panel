@@ -31,6 +31,22 @@ export function planLimitMessage(plan: keyof typeof PLAN_LABEL | null | undefine
   return `Tu plan ${PLAN_LABEL[plan]} permite hasta ${limit} ${many} activos y tenés ${active}. Desactivá ${active - limit}${plan === 'negocio' ? '' : upgrade}.`
 }
 
+// Identificadores de analítica: los formatos del contrato y de los CHECK de la base. Vacío = quitar.
+export function parseAnalytics(ga4: unknown, pixel: unknown):
+  | { ok: true; values: { ga4_id: string | null; meta_pixel_id: string | null } }
+  | { ok: false; message: string } {
+  const clean = (raw: unknown, format: RegExp) => {
+    if (typeof raw !== 'string') return undefined
+    const value = raw.trim()
+    return value === '' ? null : format.test(value) ? value : undefined
+  }
+  const ga4_id = clean(ga4, /^G-[A-Z0-9]{4,20}$/)
+  if (ga4_id === undefined) return { ok: false, message: 'El ID de Google Analytics 4 es «G-» seguido de 4 a 20 letras mayúsculas o números. Ejemplo: G-AB12CD34EF.' }
+  const meta_pixel_id = clean(pixel, /^[0-9]{5,20}$/)
+  if (meta_pixel_id === undefined) return { ok: false, message: 'El ID del Meta Pixel son solo números, de 5 a 20. Ejemplo: 123456789012345.' }
+  return { ok: true, values: { ga4_id, meta_pixel_id } }
+}
+
 // Sin valor → 'landing'. Cualquier otro que no sea de la lista → null.
 export function parseTemplate(raw: unknown): OfferedTemplate | null {
   if (raw === undefined || raw === null || raw === '') return 'landing'

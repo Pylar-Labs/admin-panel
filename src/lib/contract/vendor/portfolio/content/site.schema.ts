@@ -9,9 +9,16 @@ import type { Language } from "./ui-text.ts";
 import { CURRENCIES, CURRENCY_DECIMALS } from "./price-format.ts";
 import type { Currency } from "./price-format.ts";
 
-export const SCHEMA_VERSION = "1.0";
+export const SCHEMA_VERSION = "1.1";
 
 export const CHANGELOG: { version: string; changes: string[] }[] = [
+  {
+    version: "1.1",
+    changes: [
+      "Nuevo campo opcional `analytics` en la raíz, con `ga4Id` (Google Analytics 4) y `metaPixelId` (Meta Pixel), cada uno opcional. Con alguno, la web muestra un aviso de cookies y no carga nada de Google ni de Meta hasta que el visitante acepta. Vacío equivale a ausente.",
+      "Nuevo código de error `invalid_analytics_id`. Los datos del contrato 1.0 siguen siendo válidos y la web no cambia.",
+    ],
+  },
   {
     version: "1.0",
     changes: [
@@ -47,6 +54,7 @@ export const ERROR_CODES: { code: string; meaning: string }[] = [
   { code: "price_too_many_decimals", meaning: "Precio con más de 2 decimales." },
   { code: "price_currency_decimals", meaning: "Precio con decimales en una moneda que no los usa (CLP y COP); el mensaje nombra la moneda." },
   { code: "invalid_id", meaning: "Identificador de proyecto con caracteres no permitidos o fuera de 1 a 60." },
+  { code: "invalid_analytics_id", meaning: "Identificador de Google Analytics 4 o de Meta Pixel con formato inválido." },
   { code: "invalid_url", meaning: "URL que no es http/https completa, con espacios, con credenciales o de más de 2000 caracteres." },
   { code: "invalid_anchor", meaning: "Ancla interna con formato inválido (minúsculas, números y guiones)." },
   { code: "missing_contact_method", meaning: "Falta un email o un teléfono además del WhatsApp." },
@@ -159,6 +167,21 @@ const Price = z.number().check((ctx) => {
 // RF-29: solo minúsculas, números y guiones, de 1 a 60 caracteres.
 const ProductId = z.string().check((ctx) => {
   if (!/^[a-z0-9-]{1,60}$/.test(ctx.value)) reject(ctx, "invalid_id");
+});
+
+// Formato estricto: estos valores acaban dentro de un script de terceros.
+function analyticsId(pattern: RegExp) {
+  return z.string().check((ctx) => {
+    if (!pattern.test(ctx.value)) reject(ctx, "invalid_analytics_id");
+  });
+}
+const Analytics = z.strictObject({
+  ga4Id: analyticsId(/^G-[A-Z0-9]{4,20}$/)
+    .optional()
+    .describe('ID de medición de Google Analytics 4 (opcional): "G-" seguido de 4 a 20 letras mayúsculas o números.'),
+  metaPixelId: analyticsId(/^[0-9]{5,20}$/)
+    .optional()
+    .describe("ID del Meta Pixel (opcional): solo dígitos, de 5 a 20."),
 });
 
 // RF-26: solo URLs http o https, sin usuario ni contraseña, sin espacios, hasta 2000 caracteres.
@@ -332,6 +355,9 @@ const buildSiteSchema = (relaxed: boolean) => z.strictObject({
   sections: SectionHeadings.optional().describe(
     "Títulos y subtítulos de las secciones de proyectos y contacto (opcional). Sin título cada sección muestra uno neutro; sin subtítulo no se muestra ninguno.",
   ),
+  analytics: Analytics.optional().describe(
+    "Analítica de visitas (opcional): Google Analytics 4 y/o Meta Pixel. No se carga nada de ellos hasta que el visitante acepta el aviso de cookies. Vacío equivale a ausente.",
+  ),
 });
 
 // Esquema del contrato, con los máximos de las listas (esquema JSON, documentación y tipo `SiteData`).
@@ -354,6 +380,7 @@ export type ResolvedSite = Omit<
   SiteData,
   "about" | "social" | "products" | "productGridConfig" | "sections" | "language"
 > & {
+  // `analytics` solo queda si trae algún identificador.
   // Idioma resuelto (es por defecto) y las traducciones de la interfaz fija en ese idioma.
   language: Language;
   ui: (typeof UI_TEXT)["es"];
@@ -383,6 +410,7 @@ export function applyDefaults(data: SiteData): ResolvedSite {
     sections[key] = { title: given?.title ?? ui.nav[key] };
     if (given?.subtitle !== undefined) sections[key].subtitle = given.subtitle;
   }
+  if (!copy.analytics?.ga4Id && !copy.analytics?.metaPixelId) delete copy.analytics;
   return {
     ...copy,
     language,
@@ -480,6 +508,8 @@ const CUSTOM_MESSAGES: Record<string, ((label: string, p: CustomParams) => strin
   price_too_high: (l) => `${l} no puede superar 99.999.999,99.`,
   price_too_many_decimals: (l) => `${l} admite hasta 2 decimales.`,
   invalid_id: (l) => `${l} solo admite minúsculas, números y guiones (de 1 a 60 caracteres).`,
+  invalid_analytics_id: (l) =>
+    `${l} no tiene el formato esperado (Google Analytics 4: "G-" y letras mayúsculas o números; Meta Pixel: solo dígitos).`,
   invalid_url: (l) =>
     `${l} debe ser una URL completa que empiece por http:// o https:// (sin espacios, sin usuario ni contraseña, hasta 2000 caracteres).`,
   invalid_anchor: (l) =>
