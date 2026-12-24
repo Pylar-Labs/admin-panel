@@ -17,7 +17,7 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 - [x] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y no puede publicar si supera sus límites · origen: persona · `odd/tasks/limites-por-plan.md` (verificada el 2026-12-23 con un bloqueo y una publicación reales; en la rama, sin subir a GitHub)
 
 ## Ahora
-- [ ] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, con aviso de cookies, como promete el plan Catálogo · origen: persona · `odd/tasks/seo-y-analitica.md` · trabajo en los templates · listo cuando: una web publicada tiene las etiquetas con su dominio real, y la analítica no carga nada hasta que el visitante acepta
+- [x] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, con aviso de cookies, como promete el plan Catálogo · origen: persona · `odd/tasks/seo-y-analitica.md` · trabajo en los templates · listo cuando: una web publicada tiene las etiquetas con su dominio real, y la analítica no carga nada hasta que el visitante acepta
 
 ## Siguiente
 
@@ -28,6 +28,7 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 ## Propuestas del agente (sin aprobar)
 - P1 Definir qué pasa con la web de un cliente que se da de baja · problema: borrar un cliente no despublica su web ni archiva su repositorio · evidencia: `src/lib/clients/delete.ts` y Notion, que no dice nada de bajas · esfuerzo: S
 - P2 Decidir si «formulario → email» se implementa o se quita de la oferta · problema: el plan Esencial lo promete y los templates usan WhatsApp · evidencia: Notion «Planes y precios» y `MEMORY.md` de los templates · esfuerzo: M
+- P3 Cargar en cada sitio el enlace de Vercel que fuerza la construcción (`deploy_hook`) · problema: si Vercel no se entera de un cambio, «Reintentar» no publica nada · evidencia: publicación del 2026-12-24 en `odd/tasks/seo-y-analitica.md` (L27) · esfuerzo: S; encaja en R10
 
 ## Descartado (y por qué)
 - E-commerce con pagos online y chatbot con IA: fuera del alcance v2 de Notion; el chatbot queda como extra futuro.
