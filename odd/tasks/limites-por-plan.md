@@ -14,9 +14,9 @@ Contexto: R8 del roadmap. `site_config.plan` (`esencial` | `catalogo` | `negocio
 - S7: sin plan asignado, todo sigue igual que hoy en los cuatro templates. Check: `npm run test` y `npm run test:db` sin debilitar expectativas existentes.
 
 ## Tasks
-- [x] T1 (S1, S2, S3, S6, S7) riesgo:high ruta:delegada {archivos: src/lib/clients/plan.ts o equivalente, src/lib/publish/**, sus tests} commit: ae80f4c  — topes, bloqueo en el servidor y mensaje. High: decide qué sale a la web.
-- [x] T2 (S5, S7) riesgo:high ruta:delegada {archivos: src/lib/clients/**, src/app/admin/clientes/**, sus tests} commit: ae80f4c  — plan en el alta y cambio de plan. High: autorización.
-- [x] T3 (S3, S4) riesgo:medium ruta:delegada {archivos: src/lib/sections.ts, src/components/admin/Sidebar.tsx, src/app/admin/{catalogo,publicar}/**, sus tests} commit: d6d945e  — lo que ve el cliente.
+- [x] T1 (S1, S2, S3, S6, S7) riesgo:high ruta:delegada {archivos: src/lib/clients/plan.ts o equivalente, src/lib/publish/**, sus tests} commit: 6b2495b  — topes, bloqueo en el servidor y mensaje. High: decide qué sale a la web.
+- [x] T2 (S5, S7) riesgo:high ruta:delegada {archivos: src/lib/clients/**, src/app/admin/clientes/**, sus tests} commit: 6b2495b  — plan en el alta y cambio de plan. High: autorización.
+- [x] T3 (S3, S4) riesgo:medium ruta:delegada {archivos: src/lib/sections.ts, src/components/admin/Sidebar.tsx, src/app/admin/{catalogo,publicar}/**, sus tests} commit: 4c48277  — lo que ve el cliente.
 - [x] T4 (S1-S6) riesgo:medium ruta:delegada {archivos: ninguno} commit: —  — recorrido en navegador; crear un cliente de prueba necesita aprobación.
 
 ## Verification
