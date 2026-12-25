@@ -1,14 +1,18 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # AGENTS.md — Admin panel — Pylar Labs
 Panel donde cada cliente de la agencia edita los datos de SU web (negocio, imágenes, servicios, catálogo, testimonios, redes). Los datos viven en Supabase; la landing es `../template-landing`.
 
 ## Stack y estructura
-- Next.js 16.2 (App Router) · React 19 · TypeScript 5 · Tailwind 4 · shadcn (`@base-ui/react`, estilo base-nova) · Supabase (`@supabase/ssr`)
+- Next.js 16.5 (App Router) · React 19 · TypeScript 5 · Tailwind 4 · shadcn (`@base-ui/react`, estilo base-nova) · Supabase (`@supabase/ssr`)
 - `src/app/admin/*` secciones · `src/app/login` · `src/proxy.ts` (antes middleware; corre en Node.js, es solo una comprobación optimista de sesión) protege `/admin` · `src/lib/supabase/` clientes y `queries.ts` · `src/types/database.ts` tipos de tablas · `src/components/{admin,ui}`
 - `docs/constitution.md` principios · `specs/NNN-*/` specs · `MEMORY.md` memoria entre sesiones
 
@@ -26,7 +30,7 @@ Panel donde cada cliente de la agencia edita los datos de SU web (negocio, imág
 - `SUPABASE_SERVICE_ROLE_KEY`, `GITHUB_TOKEN`, `VERCEL_TOKEN` (y `VERCEL_TEAM_ID`) solo en el servidor: jamás en código de cliente, jamás con prefijo `NEXT_PUBLIC_` ni en git; `.env.local` no se sube. El enlace de despliegue de cada sitio vive en `site_deploy`, nunca en el navegador. Datos personales y claves: privados.
 - El aislamiento entre clientes lo garantizan las políticas RLS de Supabase por `site_id`, no el frontend: toda tabla nueva lleva RLS.
 - Las tablas son `site_config`, `gallery`, `services`, `products`, `testimonials` (editables por su cliente) y `site_deploy` (solo de servidor: RLS sin políticas y permisos revocados a `anon` y `authenticated`). Lo que guarda el panel debe poder mapearse al contrato de datos de su template (`../template-<template>/docs/site-schema.md`; la versión de cada uno está en `contract.generated.ts`); no cambiar su forma sin preguntar.
-- Publicar: guardar NO despliega; la pantalla `/admin/publicar` arma el archivo, lo valida y hace commit a `src/content/site.data.json` del repo de la web (`src/lib/publish/`). Los datos de entrega por sitio (repo, rama, proyecto de Vercel, enlace) se cargan con `node --env-file=.env.local scripts/set-site-deploy.mjs <site_id> --repo o/n …`.
+- Publicar: guardar NO despliega; la pantalla `/admin/publicar` arma el archivo, lo valida y hace commit a `src/content/site.data.json` del repo de la web (`src/lib/publish/`). Los datos de entrega por sitio (repo, rama, proyecto de Vercel, enlace) los carga el alta (`src/lib/clients/web.ts`, reintentable con «Crear web»); a mano, `node --env-file=.env.local scripts/set-site-deploy.mjs <site_id> --repo o/n …`. `SITE_REPOS_PRIVATE=true` (solo servidor) crea privados los repositorios de las webs nuevas; si falta, públicos.
 - Los campos de URL (redes sociales, botones del inicio) guardan la URL http/https completa que exige el contrato: el panel avisa mientras se escribe (`needsFullUrl`) y recorta espacios, pero no convierte usuarios en URLs ni bloquea el guardado; el validador de la publicación juzga el resto.
 - `src/lib/contract/contract.generated.ts` (mapa `CONTRACTS` por template, alias `CONTRACT` = landing) y `src/lib/contract/vendor/<template>/` + `vendor/index.ts` (mapa `VALIDATORS` por template) se generan con `npm run contract:sync` desde `../template-<template>` (lista `TEMPLATES` en `scripts/sync-contract.mjs`; hoy los cuatro): no se editan a mano (un test falla si se desactualizan).
 - Borrar clientes (spec 006, `src/lib/clients/delete.ts`): orden usuarios → archivos de `<site_id>/` → fila de `site_config` al final (la cascada borra lo demás); se detiene en el primer fallo y es reintentable. No despublica ni borra repositorio ni proyecto de despliegue, y nunca borra administradores. La lectura de `site_deploy` se inyecta desde `src/lib/clients/server-deps.ts` (`server-only`). Pruebas: `confirm-name` (en `test`) y `borrar` (en `test:db`, prefijo `zz-borrar-`, no ejecutar dos `test:db` a la vez).
@@ -82,3 +86,11 @@ Trabajar en línea por defecto. Delegar solo con razón nombrada: un mapa de exp
 ## Verificación
 - `npm run lint` y `npm run build` sin errores; `npm run test` y `npm run test:db` en verde. (El build puede fallar a veces al descargar Google Fonts: reintentar antes de investigar.)
 - UI: MCP Chrome DevTools: abrir `npm run dev`, entrar con un usuario de prueba, recorrer cada sección de `/admin`, guardar y comprobar el cambio; consola sin errores y vista móvil 375 px (`emulate` con `375x812x2,mobile,touch`).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
