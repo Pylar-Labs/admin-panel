@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Loader2 } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useActiveSite } from '@/hooks/useActiveSite'
-import { changePlanAction, createClientAction, deleteClientAction, listClientsAction, setAnalyticsAction } from './actions'
+import { changePlanAction, createClientAction, createWebAction, deleteClientAction, listClientsAction, setAnalyticsAction } from './actions'
 import { confirmationMatches, expectedConfirmation } from '@/lib/clients/confirm-name'
 import type { ClientRow } from '@/lib/clients/onboarding'
 import { SaveButton } from '@/components/admin/SaveButton'
@@ -41,6 +42,8 @@ export default function ClientesPage() {
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null)
   const [leftover, setLeftover] = useState<string[]>([])
   const [isPending, startTransition] = useTransition()
+  // Creación de la web, por sitio: en curso, o el último aviso o error (`retry`: quedó algo por completar).
+  const [web, setWeb] = useState<Record<string, { busy: boolean; message: string | null; retry?: boolean }>>({})
   // Borrado (spec 006): el cliente tal como se veía al abrir el diálogo, lo escrito y el estado del trabajo.
   const [target, setTarget] = useState<ClientRow | null>(null)
   const [typed, setTyped] = useState('')
@@ -88,6 +91,36 @@ export default function ClientesPage() {
     }
   }, [isAdmin])
 
+  async function createWeb(siteId: string, businessName: string) {
+    if (web[siteId]?.busy) return
+    setWeb((prev) => ({ ...prev, [siteId]: { busy: true, message: null } }))
+    let result: Awaited<ReturnType<typeof createWebAction>>
+    try {
+      result = await createWebAction(siteId)
+    } catch {
+      result = { status: 'failed', message: 'No se pudo comprobar cómo terminó la creación de la web.' }
+    }
+    const label = `«${businessName || 'sin nombre'}»`
+    let message: string | null
+    if (result.status === 'ready') {
+      message = result.warning
+      if (message) toast.warning(`${label}: ${message}`)
+      else toast.success(`Web de ${label} creada`)
+      // Se ve aunque falle la recarga.
+      const { repo, projectId, hasHook } = result
+      setClients((prev) => prev?.map((c) => (c.siteId === siteId ? { ...c, repo, projectId, hasHook } : c)) ?? prev)
+    } else if (result.status === 'not_found') {
+      // Ya no hay cliente ni fila: el aviso queda hasta que se cierre (puede nombrar lo que hay que borrar a mano).
+      message = null
+      toast.error(`${label}: ${result.message}`, { duration: Infinity, closeButton: true })
+    } else {
+      message = `El cliente está creado, pero falta su web. ${result.message} Podés reintentar con «Crear web».`
+      toast.error(`${label}: ${message}`)
+    }
+    setWeb((prev) => ({ ...prev, [siteId]: { busy: false, message, retry: message !== null } }))
+    applyList(await listClientsAction())
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setFormError(null)
@@ -102,6 +135,8 @@ export default function ClientesPage() {
         setPlan(DEFAULT_PLAN)
         setConfirmMessage(null)
         applyList(await listClientsAction())
+        // Sin `await`: el formulario queda libre. Las acciones de servidor van en cola: otra acción espera a que esta termine.
+        void createWeb(result.siteId, result.businessName)
         return
       }
       if (result.status === 'confirm_name') {
@@ -246,6 +281,7 @@ export default function ClientesPage() {
           <p className="min-w-0 break-words">
             Quedan por borrar a mano:
             {manualNote.repo && ` repositorio ${manualNote.repo}`}
+            {manualNote.repo && !manualNote.projectId && ' (si llegó a crearse)'}
             {manualNote.repo && manualNote.projectId && ','}
             {manualNote.projectId && ` proyecto de despliegue (id) ${manualNote.projectId}`}. Su web publicada sigue en línea.
           </p>
@@ -365,10 +401,27 @@ export default function ClientesPage() {
                     <Button size="sm" variant="outline" onClick={() => openStats(c)}>
                       Analítica
                     </Button>
-                    <Button size="sm" variant="destructive" onClick={() => openDelete(c)}>
+                    {(!c.repo || !c.projectId || !c.hasHook || web[c.siteId]?.busy || web[c.siteId]?.retry) && (
+                      // `aria-disabled` y no `disabled`: mientras trabaja conserva el foco.
+                      <Button size="sm" variant="outline" aria-busy={web[c.siteId]?.busy} aria-disabled={web[c.siteId]?.busy} onClick={() => void createWeb(c.siteId, c.businessName)}>
+                        {web[c.siteId]?.busy ? (
+                          <>
+                            <Loader2 aria-hidden className="animate-spin" />
+                            Creando la web…
+                          </>
+                        ) : (
+                          'Crear web'
+                        )}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="destructive" disabled={web[c.siteId]?.busy} onClick={() => openDelete(c)}>
                       Eliminar
                     </Button>
                   </div>
+                  {/* Existe siempre para que el lector de pantalla anuncie lo que se escriba; vacía no ocupa lugar. */}
+                  <p role="status" className={web[c.siteId]?.message ? 'w-full break-words text-sm text-muted-foreground' : 'sr-only'}>
+                    {web[c.siteId]?.busy ? 'Creando la web…' : web[c.siteId]?.message}
+                  </p>
                 </li>
               ))}
             </ul>
@@ -510,7 +563,8 @@ export default function ClientesPage() {
                   </p>
                   {(target.repo || target.projectId) && (
                     <p className="break-words">
-                      {target.repo && <>Repositorio: {target.repo}</>}
+                      {/* Sin proyecto, el nombre puede estar solo reservado: no se afirma que el repositorio exista. */}
+                      {target.repo && <>Repositorio{!target.projectId && ' (si llegó a crearse)'}: {target.repo}</>}
                       {target.repo && target.projectId && ' · '}
                       {target.projectId && <>Proyecto de despliegue (id): {target.projectId}</>}. Tendrás que borrarlos a mano.
                     </p>

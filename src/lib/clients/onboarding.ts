@@ -18,7 +18,13 @@ export type OnboardResult =
   // `left`: lo que no se pudo deshacer y sigue creado (vacío si no quedó nada).
   | { status: 'failed'; message: string; left: string[] }
 
-export type DeployInfo = { repo: string | null; projectId: string | null }
+export type DeployInfo = { repo: string | null; projectId: string | null; hasHook: boolean }
+// Del enlace de despliegue solo sale si existe, nunca la URL.
+export const deployInfo = (d: { github_repo: string | null; vercel_project_id: string | null; deploy_hook: string | null } | null): DeployInfo => ({
+  repo: d?.github_repo ?? null,
+  projectId: d?.vercel_project_id ?? null,
+  hasHook: Boolean(d?.deploy_hook),
+})
 // Lectura de la entrega por sitio: la hace un módulo solo de servidor (server-deps.ts) y se inyecta acá.
 export type DeployReader = { one(siteId: string): Promise<DeployInfo>; all(): Promise<Map<string, DeployInfo>> }
 
@@ -34,6 +40,7 @@ export type ClientRow = {
   // Datos de entrega que se muestran al borrar (spec 006). Nunca el enlace de despliegue.
   repo: string | null
   projectId: string | null
+  hasHook: boolean
 }
 
 export function validateInput(input: { email: string; businessName: string }):
@@ -166,6 +173,7 @@ export async function listClients(admin: SupabaseClient, deploys: DeployReader):
       status: !u ? 'sin_usuario' : u.last ? 'activo' : 'pendiente',
       repo: deployBySite.get(c.site_id)?.repo ?? null,
       projectId: deployBySite.get(c.site_id)?.projectId ?? null,
+      hasHook: deployBySite.get(c.site_id)?.hasHook ?? false,
     }
   })
 }

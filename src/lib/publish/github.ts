@@ -74,5 +74,34 @@ export function createGithub({ token, fetch: f = fetch }: Opts) {
     throw new Error('GitHub: conflicto al escribir el archivo de datos')
   }
 
-  return { readSchemaVersion, writeData }
+  // null si no existe (o el token no lo ve).
+  async function getRepo(repo: string): Promise<{ fullName: string; defaultBranch: string; isPrivate: boolean; isTemplate: boolean; templateRepo: string | null } | null> {
+    const res = await f(`${API}/repos/${repo}`, { headers: headers('application/vnd.github+json') })
+    if (res.status === 404) return null
+    if (!res.ok) throw failure(res, 'al leer el repositorio')
+    const json = (await res.json()) as { full_name: string; default_branch: string; private?: boolean; is_template?: boolean; template_repository?: { full_name: string } | null }
+    return { fullName: json.full_name, defaultBranch: json.default_branch, isPrivate: json.private === true, isTemplate: json.is_template === true, templateRepo: json.template_repository?.full_name ?? null }
+  }
+
+  // false si GitHub lo rechaza con 422 (lo habitual: ese nombre ya existe; quien llama lo comprueba).
+  async function generateRepo(template: string, owner: string, name: string, isPrivate: boolean): Promise<boolean> {
+    const res = await f(`${API}/repos/${template}/generate`, {
+      method: 'POST',
+      headers: headers('application/vnd.github+json'),
+      body: JSON.stringify({ owner, name, private: isPrivate, include_all_branches: false }),
+    })
+    if (res.status === 422) return false
+    if (!res.ok) throw failure(res, 'al crear el repositorio')
+    return true
+  }
+
+  // Un repositorio recién generado está vacío un momento (409 o 404); una rama que no existe responde 422.
+  async function hasCommits(repo: string, branch: string): Promise<boolean> {
+    const res = await f(`${API}/repos/${repo}/commits/${encodeURIComponent(branch)}`, { headers: headers('application/vnd.github.sha') })
+    if (res.status === 404 || res.status === 409 || res.status === 422) return false
+    if (!res.ok) throw failure(res, 'al leer el último commit')
+    return true
+  }
+
+  return { readSchemaVersion, writeData, getRepo, generateRepo, hasCommits }
 }

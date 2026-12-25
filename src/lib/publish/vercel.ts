@@ -2,6 +2,10 @@
 // Puro: recibe el token y `fetch` (el cableado con las variables de entorno vive en `server-deps.ts`, `server-only`).
 // Los errores nunca incluyen el token ni el enlace de despliegue.
 type Opts = { token: string; teamId?: string; fetch?: typeof fetch }
+type RawProject = {
+  id: string
+  link?: { type?: string; org?: string; repo?: string; productionBranch?: string; deployHooks?: { name: string; ref: string; url: string }[] }
+}
 
 // Un 401/403 es un token vencido o sin permiso: reintentar no sirve (mismo nombre que cuando falta el token).
 function failure(status: number, message: string) {
@@ -22,7 +26,52 @@ export function createVercel({ token, teamId, fetch: f = fetch }: Opts) {
     const newest = deployments.filter((d) => !sha || d.meta?.githubCommitSha === sha).sort((a, b) => b.created - a.created)[0]
     return newest ? { state: newest.state ?? newest.readyState ?? 'UNKNOWN' } : null
   }
-  return { latestDeployment }
+  // Llamada a la API con el token y, si hay, el equipo. Con `body` es un POST.
+  function call(path: string, body?: unknown) {
+    const url = new URL(path, 'https://api.vercel.com')
+    if (teamId) url.searchParams.set('teamId', teamId)
+    return f(url.toString(), {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    })
+  }
+  async function read<T>(res: Response, doing: string): Promise<T> {
+    if (!res.ok) throw failure(res.status, `Vercel respondió ${res.status} ${doing}`)
+    return (await res.json()) as T
+  }
+  const toProject = ({ id, link }: RawProject) => ({
+    id,
+    repo: link?.type === 'github' && link.org && link.repo ? `${link.org}/${link.repo}` : null,
+    branch: link?.productionBranch ?? null,
+    hooks: link?.deployHooks ?? [],
+  })
+
+  async function getProject(idOrName: string) {
+    const res = await call(`/v9/projects/${encodeURIComponent(idOrName)}`)
+    return res.status === 404 ? null : toProject(await read<RawProject>(res, 'al leer el proyecto'))
+  }
+
+  // null si ya hay un proyecto con ese nombre.
+  async function createProject(name: string, repo: string) {
+    const res = await call('/v11/projects', { name, framework: 'astro', gitRepository: { type: 'github', repo } })
+    return res.status === 409 ? null : toProject(await read<RawProject>(res, 'al crear el proyecto'))
+  }
+
+  // No está en la doc de la API: es el que usa el CLI oficial (vercel/vercel, commands/deploy-hooks/create.ts).
+  async function createDeployHook(projectId: string, name: string, ref: string): Promise<string | null> {
+    const res = await call(`/v2/projects/${encodeURIComponent(projectId)}/deploy-hooks`, { name, ref })
+    const project = toProject(await read<RawProject>(res, 'al crear el enlace de despliegue'))
+    return project.hooks.find((h) => h.name === name && h.ref === ref)?.url ?? null
+  }
+
+  async function hasDeployment(projectId: string): Promise<boolean> {
+    const res = await call(`/v6/deployments?${new URLSearchParams({ projectId, limit: '1' })}`)
+    const { deployments = [] } = await read<{ deployments?: unknown[] }>(res, 'al consultar los despliegues')
+    return deployments.length > 0
+  }
+
+  return { latestDeployment, getProject, createProject, createDeployHook, hasDeployment }
 }
 
 // El enlace de despliegue de cada sitio es un secreto: si responde mal, el mensaje no lo repite.

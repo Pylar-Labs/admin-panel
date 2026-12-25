@@ -8,6 +8,8 @@ import { deleteClient, type DeleteResult } from '@/lib/clients/delete'
 import { listClients,onboardClient, type ClientRow, type OnboardInput, type OnboardResult } from '@/lib/clients/onboarding'
 import { changePlan, type ChangePlanResult } from '@/lib/clients/plan'
 import { setAnalytics, type SetAnalyticsResult } from '@/lib/clients/analytics'
+import { createWeb, type CreateWebResult } from '@/lib/clients/web'
+import { makeWebDeps } from '@/lib/publish/server-deps'
 
 const FORBIDDEN_DELETE = (message: string): DeleteResult => ({ status: 'failed', message, left: [] })
 const FORBIDDEN_FAIL =(message: string): OnboardResult => ({ status: 'failed', message, left: [] })
@@ -49,6 +51,13 @@ export async function setAnalyticsAction(siteId: string, ga4Id: string, metaPixe
   if (!auth.ok) return { status: 'failed', message: auth.message }
   // El sitio y los formatos se validan en el servidor.
   return setAnalytics(createAdminClient(), siteId, ga4Id, metaPixelId)
+}
+
+export async function createWebAction(siteId: string): Promise<CreateWebResult> {
+  const auth = await requireAdmin()
+  if (!auth.ok) return { status: 'failed', message: auth.message }
+  // Solo el id: template, nombre y privacidad los decide el servidor.
+  return createWeb(makeWebDeps(), siteId)
 }
 
 export async function listClientsAction(): Promise<{ ok: true; clients: ClientRow[] } | { ok: false; message: string }> {

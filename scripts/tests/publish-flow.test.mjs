@@ -130,6 +130,19 @@ test('RF-6: la versión del contrato de la web distinta bloquea e indica ambas',
   assert.equal(m.state.row.status, 'published')
 })
 
+test('alta-automatica: sin proyecto y sin web legible, «no está conectada»; un repositorio a mano sin proyecto publica igual', async () => {
+  const reserved = make({ webVersion: null })
+  reserved.state.row = { ...reserved.state.row, vercel_project_id: null }
+  const r = await publish(reserved)
+  assert.equal(r.status, 'not_configured')
+  assert.match(r.message, /todavía no está conectada para publicar/)
+  assert.equal(reserved.state.row.locked_at, null)
+
+  const manual = make()
+  manual.state.row = { ...manual.state.row, vercel_project_id: null }
+  assert.equal((await publish(manual)).status, 'saved')
+})
+
 test('RF-6: si no se puede leer la versión de la web, también bloquea', async () => {
   const m = make({ webVersion: null })
   const r = await publish(m)
