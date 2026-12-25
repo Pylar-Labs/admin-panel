@@ -5,6 +5,7 @@ import type { SiteRows } from './build-site-data.ts'
 import { locateErrors, errorsForSection } from './locate-errors.ts'
 import type { ContractError, LocatedError, Section } from './locate-errors.ts'
 import { itemWords, planLimitMessage } from '../clients/template.ts'
+import { logFailure } from './log.ts'
 
 const LOCK_MS = 10 * 60_000 // una publicación sin terminar se libera a los 10 minutos (RF-7)
 export const MSG_SAVED_NOT_LIVE = 'Datos guardados, la web aún no se actualizó.'
@@ -95,15 +96,6 @@ function fitsPlan(published: Record<string, unknown>, { plan, template }: SiteRo
 
 const isMissingCredentials = (e: unknown) => e instanceof Error && e.name === 'MissingCredentials'
 
-// Solo nombre, mensaje y `cause.code`: nunca el objeto. Los TypeError de `fetch` pueden citar la URL (el enlace de
-// despliegue es secreto) o la cabecera con el token, y los SyntaxError parte de la respuesta: de esos se omite el mensaje.
-function logFailure(step: 'publicar' | 'entregar' | 'confirmar', siteId: string, e: unknown) {
-  const { name, message, cause } = e instanceof Error ? e : new Error('valor no-Error lanzado')
-  const safe = (name !== 'TypeError' && name !== 'SyntaxError') || message === 'fetch failed'
-  const code = name === 'TypeError' ? (cause as { code?: string } | undefined)?.code : undefined
-  console.error(`[${step}] site=${siteId} ${name}: ${safe ? message : '(mensaje omitido)'}${code ? ` (${code})` : ''}`)
-}
-
 // Escribe el archivo en el repositorio de la web. Si no cambió (mismos datos) el repositorio ya los tiene: con enlace de
 // despliegue se fuerza un build; sin enlace se confirma contra el despliegue del último commit (no es un error).
 // Los datos ya están guardados: una falla aquí deja «datos guardados, la web aún no se actualizó» (RF-9).
@@ -150,8 +142,11 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
   // Cualquier salida antes de guardar devuelve el sitio a su estado anterior: no queda el bloqueo tomado.
   const abort = async (result: PublishResult) => { await deps.restore(siteId, prev); return result }
   try {
-    if (!row.github_repo) return await abort({ status: 'not_configured', message: 'Tu web todavía no está conectada para publicar. Pedile a la agencia que la configure.' })
+    const notConnected = () => abort({ status: 'not_configured', message: 'Tu web todavía no está conectada para publicar. Pedile a la agencia que la configure.' })
+    if (!row.github_repo) return await notConnected()
     const web = await deps.github.readSchemaVersion(row.github_repo, row.github_branch)
+    // Sin proyecto y sin web legible: el nombre quedó reservado pero la web no llegó a crearse.
+    if (web === null && !row.vercel_project_id) return await notConnected()
     const mismatch = (panel: string) => abort({ status: 'version_mismatch', message: `La versión del contrato del panel (${panel}) no coincide con la de tu web (${web ?? 'desconocida'}). No se publicó nada: avisá a la agencia.` })
     const rows = await deps.loadRows(siteId) // el template del sitio decide con qué contrato se compara la versión
     if (!rows) return web !== deps.schemaVersion ? await mismatch(deps.schemaVersion) : await abort({ status: 'no_config', message: NO_CONFIG })

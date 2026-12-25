@@ -5,6 +5,7 @@ import { VALIDATORS } from '@/lib/contract/vendor'
 import { createGithub } from '@/lib/publish/github'
 import { createVercel, triggerDeploy } from '@/lib/publish/vercel'
 import type { Deps, DeployRow } from '@/lib/publish/publish'
+import { wantsPrivateRepos, type WebDeps, type WebRow } from '@/lib/clients/web'
 import { tablesFor, type SiteRows } from '@/lib/publish/build-site-data'
 
 // Único lugar que lee los tokens (GITHUB_TOKEN, VERCEL_TOKEN) y toca `site_deploy` con la clave de servidor.
@@ -20,12 +21,17 @@ function need(name: string): string {
 }
 const throwOn = (error: { message: string } | null) => { if (error) throw new Error(error.message) }
 
+// Organización donde viven los templates y las webs de los clientes.
+const GITHUB_ORG = 'Pylar-Labs'
+const githubClient = () => createGithub({ token: need('GITHUB_TOKEN') })
+const vercelClient = () => createVercel({ token: need('VERCEL_TOKEN'), teamId: process.env.VERCEL_TEAM_ID || undefined })
+
 // `userClient`: la sesión del usuario (las reglas de acceso por sitio aplican a lo que se lee para publicar).
 export function makeDeps(userClient: SupabaseClient): Deps {
   const admin = createAdminClient()
   const deploy = () => admin.from('site_deploy')
-  const github = () => createGithub({ token: need('GITHUB_TOKEN') })
-  const vercel = () => createVercel({ token: need('VERCEL_TOKEN'), teamId: process.env.VERCEL_TEAM_ID || undefined })
+  const github = githubClient
+  const vercel = vercelClient
 
   return {
     now: () => Date.now(),
@@ -95,6 +101,56 @@ export function makeDeps(userClient: SupabaseClient): Deps {
     },
     vercel: {
       latestDeployment: (projectId, opts) => vercel().latestDeployment(projectId, opts),
+      trigger: (hook) => triggerDeploy(hook),
+    },
+  }
+}
+
+// Creación de la web de un cliente (alta-automatica). Solo para la agencia: quien llama ya comprobó `requireAdmin()`.
+export function makeWebDeps(): WebDeps {
+  const admin = createAdminClient()
+  const deploy = () => admin.from('site_deploy')
+  return {
+    org: GITHUB_ORG,
+    isPrivate: wantsPrivateRepos(process.env.SITE_REPOS_PRIVATE),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    async loadSite(siteId) {
+      const { data, error } = await admin.from('site_config').select('business_name, template').eq('site_id', siteId).maybeSingle()
+      throwOn(error)
+      return data ? { businessName: data.business_name ?? '', template: data.template } : null
+    },
+    async ensureRow(siteId) {
+      throwOn((await deploy().upsert({ site_id: siteId }, { onConflict: 'site_id', ignoreDuplicates: true })).error)
+    },
+    async getRow(siteId) {
+      const { data, error } = await deploy().select('github_repo, github_branch, vercel_project_id, deploy_hook').eq('site_id', siteId).maybeSingle()
+      throwOn(error)
+      return (data as WebRow | null) ?? null
+    },
+    async save(siteId, patch) {
+      const { error } = await deploy()
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('site_id', siteId)
+        .is(Object.keys(patch)[0], null)
+      throwOn(error)
+    },
+    async saveBranch(siteId, branch) {
+      const { error } = await deploy()
+        .update({ github_branch: branch, updated_at: new Date().toISOString() })
+        .eq('site_id', siteId)
+        .eq('github_branch', 'main')
+      throwOn(error)
+    },
+    github: {
+      getRepo: (repo) => githubClient().getRepo(repo),
+      generateRepo: (template, owner, name, isPrivate) => githubClient().generateRepo(template, owner, name, isPrivate),
+      hasCommits: (repo, branch) => githubClient().hasCommits(repo, branch),
+    },
+    vercel: {
+      getProject: (idOrName) => vercelClient().getProject(idOrName),
+      createProject: (name, repo) => vercelClient().createProject(name, repo),
+      createDeployHook: (projectId, name, ref) => vercelClient().createDeployHook(projectId, name, ref),
+      hasDeployment: (projectId) => vercelClient().hasDeployment(projectId),
       trigger: (hook) => triggerDeploy(hook),
     },
   }
