@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "contract:sync": "node scripts/sync-contract.mjs",
-    "test": "node --test scripts/tests/contract-sync.test.mjs scripts/tests/validator.test.mjs scripts/tests/limits.test.mjs scripts/tests/slug.test.mjs scripts/tests/sections.test.mjs scripts/tests/storage-path.test.mjs scripts/tests/password-errors.test.mjs scripts/tests/server-action-guards.test.mjs scripts/tests/build-site-data.test.mjs scripts/tests/locate-errors.test.mjs scripts/tests/publish-flow.test.mjs scripts/tests/adapters.test.mjs scripts/tests/no-secrets-client.test.mjs scripts/tests/confirm-name.test.mjs scripts/tests/client-template.test.mjs scripts/tests/site-load.test.mjs scripts/tests/professional.test.mjs scripts/tests/restaurant.test.mjs",
+    "test": "node --test scripts/tests/contract-sync.test.mjs scripts/tests/validator.test.mjs scripts/tests/limits.test.mjs scripts/tests/slug.test.mjs scripts/tests/sections.test.mjs scripts/tests/storage-path.test.mjs scripts/tests/password-errors.test.mjs scripts/tests/server-action-guards.test.mjs scripts/tests/build-site-data.test.mjs scripts/tests/locate-errors.test.mjs scripts/tests/publish-flow.test.mjs scripts/tests/adapters.test.mjs scripts/tests/no-secrets-client.test.mjs scripts/tests/confirm-name.test.mjs scripts/tests/client-template.test.mjs scripts/tests/site-load.test.mjs scripts/tests/professional.test.mjs scripts/tests/restaurant.test.mjs scripts/tests/create-web.test.mjs",
     "test:db": "node --env-file=.env.local --test --test-concurrency=1 scripts/tests/aislamiento.test.mjs scripts/tests/alta.test.mjs scripts/tests/borrar.test.mjs scripts/tests/template.test.mjs"
   },
   "dependencies": {
@@ -18,7 +18,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.21.0",
-    "next": "16.2.9",
+    "next": "16.5.3",
     "next-themes": "^0.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -35,7 +35,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.9",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
