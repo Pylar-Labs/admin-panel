@@ -159,6 +159,35 @@ describe('alta de clientes (spec 005)', () => {
 
   // ── RF-3 · alta correcta ───────────────────────────────────────────────────
 
+  test('S1: alta con portfolio guarda template y show_prices=false; sin template queda landing; uno no ofrecido no crea nada', async () => {
+    const np = name('tpl-portfolio')
+    const rp = await onboardClient(ctx.ok, { email: email('tpl-portfolio'), businessName: np, template: 'portfolio' })
+    assert.equal(rp.status, 'created', JSON.stringify(rp))
+    const [cp] = await configsNamed(np)
+    assert.equal(cp.template, 'portfolio')
+    assert.equal(cp.show_prices, false)
+    const nl = name('tpl-landing')
+    const rl = await onboardClient(ctx.ok, { email: email('tpl-landing'), businessName: nl })
+    assert.equal(rl.status, 'created', JSON.stringify(rl))
+    assert.equal((await configsNamed(nl))[0].template, 'landing')
+    const nb = name('tpl-bad')
+    const rb = await onboardClient(ctx.ok, { email: email('tpl-bad'), businessName: nb, template: 'otro' })
+    assert.equal(rb.status, 'invalid')
+    await nothingLeft(email('tpl-bad'), nb)
+  })
+
+  test('límites S5: el alta guarda el plan elegido; sin plan, restaurante queda en Catálogo y los demás sin plan', async () => {
+    const np = name('plan-no-ofrecido')
+    assert.equal((await onboardClient(ctx.ok, { email: email('plan-no-ofrecido'), businessName: np, template: 'portfolio', plan: 'esencial' })).status, 'invalid')
+    await nothingLeft(email('plan-no-ofrecido'), np)
+    for (const [tag, input, plan] of [['r-def', { template: 'restaurante' }, 'catalogo'], ['r-neg', { template: 'restaurante', plan: 'negocio' }, 'negocio'], ['r-land', { template: 'landing', plan: 'esencial' }, 'esencial'], ['r-sin', { template: 'profesional' }, null]]) {
+      const n = name(tag)
+      const r = await onboardClient(ctx.ok, { email: email(tag), businessName: n, ...input })
+      assert.equal(r.status, 'created', JSON.stringify(r))
+      assert.equal((await configsNamed(n))[0].plan, plan)
+    }
+  })
+
   test('RF-3, RF-4: el alta deja configuración solo con el nombre y un usuario con el sitio en app_metadata', async () => {
     const mail = email('ok')
     const n = name('ok')
@@ -262,6 +291,7 @@ describe('alta de clientes (spec 005)', () => {
     assert.equal(pending.businessName, name('lista'))
     assert.equal(pending.email, mail)
     assert.equal(pending.status, 'pendiente')
+    assert.equal(pending.plan, null)
     const password = randomUUID()
     const [user] = await usersOf(mail)
     const { error } = await ctx.svc.auth.admin.updateUserById(user.id, { password, email_confirm: true })

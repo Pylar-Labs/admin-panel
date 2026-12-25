@@ -12,7 +12,17 @@ export type HoursSchedule = {
 
 export type AboutStat = { value: string; label: string }
 export type SectionKey = 'services' | 'products' | 'testimonials' | 'contact'
-export type SectionTitles = Partial<Record<SectionKey, { title?: string; subtitle?: string }>>
+export type RestaurantSectionKey = 'menu' | 'gallery' | 'location' | 'contact'
+export type SectionTitles = Partial<Record<SectionKey | RestaurantSectionKey, { title?: string; subtitle?: string }>>
+
+export type SiteTemplate = 'landing' | 'portfolio' | 'profesional' | 'restaurante'
+
+export type Credential = { title: string; place?: string; period?: string }
+export type SitePages = { services?: boolean; about?: boolean; contact?: boolean }
+
+export type SitePlan = 'esencial' | 'catalogo' | 'negocio'
+export type MenuButtonMode = 'reservar' | 'pedir' | 'consultar'
+export type ExtraPage = { slug?: string; title?: string; blocks?: { title?: string; text?: string; image?: { url?: string; alt?: string } }[] }
 
 export interface SiteConfig {
   id: string
@@ -49,6 +59,26 @@ export interface SiteConfig {
   group_by_category: boolean
   product_cta_label: string | null
   section_titles: SectionTitles
+  // Template por sitio (panel-multi-template)
+  template: SiteTemplate
+  profession: string | null
+  cv_url: string | null
+  // Template profesional (la especialidad va en `profession`)
+  hero_image_alt: string | null
+  about_education: Credential[]
+  about_experience: Credential[]
+  calcom_url: string | null
+  pages: SitePages
+  // Template restaurante
+  plan: SitePlan | null // lo fija la agencia, como `template`
+  about_image_url: string | null
+  about_image_alt: string | null
+  menu_button_mode: MenuButtonMode | null
+  directions_url: string | null
+  extra_page: ExtraPage | null
+  // Analítica; la carga la agencia, como `plan`
+  ga4_id: string | null
+  meta_pixel_id: string | null
 }
 
 export interface GalleryImage {
@@ -83,6 +113,9 @@ export interface Product {
   order: number | null
   active: boolean | null
   slug: string | null // identificador estable; lo genera el panel al crear (RF-5)
+  link: string | null // enlace del proyecto (template portfolio)
+  image_alt: string | null // texto alternativo de la foto del plato (restaurante)
+  featured: boolean // plato destacado (restaurante)
 }
 
 export interface Testimonial {

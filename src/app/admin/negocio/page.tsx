@@ -1,13 +1,19 @@
 'use client'
 
-import { useState, useTransition, useEffect } from 'react'
+import { useId, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
-import { useUser } from '@/hooks/useUser'
-import { getSiteConfig, upsertSiteConfig } from '@/lib/supabase/queries'
+import { upsertSiteConfig } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
-import { CONTRACT } from '@/lib/contract/contract.generated'
-import { isOverMaxItems, isValidWhatsapp } from '@/lib/contract/limits'
+import { examplesFor, RESTAURANT_EXAMPLES } from '@/lib/examples'
+import { contractFor } from '@/lib/contract/for-template'
+import { CONTRACTS } from '@/lib/contract/contract.generated'
+import { needsCalcomUrl, professionalColumns, professionalForm } from '@/lib/professional'
+import { CredentialList } from '@/components/admin/CredentialList'
+import { Switch } from '@/components/ui/switch'
+import { isOverMaxItems, isValidWhatsapp, needsFullUrl } from '@/lib/contract/limits'
+import { anchorsFor } from '@/lib/publish/locate-errors'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
@@ -19,9 +25,19 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import type { AboutStat, HoursSchedule, SectionKey } from '@/types/database'
+import type { TextLimit } from '@/lib/contract/limits'
+import { hoursForm, statList, textList, titlesForm } from '@/lib/restaurant'
+import type { HoursSchedule, RestaurantSectionKey, SectionKey, SiteConfig } from '@/types/database'
 
-const L = CONTRACT.limits
+
+type TitleKey = SectionKey | RestaurantSectionKey
+const TITLE_KEYS: TitleKey[] = ['services', 'products', 'testimonials', 'menu', 'gallery', 'location', 'contact']
+const RESTAURANT_SECTIONS: { key: TitleKey; label: string }[] = [
+  { key: 'menu', label: 'Menú' },
+  { key: 'gallery', label: 'Galería' },
+  { key: 'location', label: 'Ubicación y horarios' },
+  { key: 'contact', label: 'Contacto' },
+]
 
 const DAYS: { key: keyof HoursSchedule; label: string }[] = [
   { key: 'lunes', label: 'Lunes' },
@@ -33,22 +49,8 @@ const DAYS: { key: keyof HoursSchedule; label: string }[] = [
   { key: 'domingo', label: 'Domingo' },
 ]
 
-const EMPTY_HOURS: HoursSchedule = {
-  lunes: '', martes: '', miercoles: '', jueves: '',
-  viernes: '', sabado: '', domingo: '',
-}
-
 const LANGUAGE_NAMES: Record<string, string> = { es: 'Español', en: 'English', pt: 'Português (Brasil)' }
 
-// Secciones a las que puede llevar un botón. Productos y testimonios existen en la web solo si cargaste datos.
-const SECTION_TARGETS: [string, string][] = [
-  ['#inicio', 'Inicio'],
-  ['#nosotros', 'Quiénes somos'],
-  ['#servicios', 'Servicios'],
-  ['#contacto', 'Contacto'],
-  ['#productos', 'Productos (si cargaste productos)'],
-  ['#testimonios', 'Testimonios (si cargaste testimonios)'],
-]
 const URL_MODE = 'url'
 
 const SECTIONS: { key: SectionKey; label: string }[] = [
@@ -58,28 +60,32 @@ const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: 'contact', label: 'Contacto' },
 ]
 
-type Titles = Record<SectionKey, { title: string; subtitle: string }>
-const EMPTY_TITLES: Titles = {
-  services: { title: '', subtitle: '' },
-  products: { title: '', subtitle: '' },
-  testimonials: { title: '', subtitle: '' },
-  contact: { title: '', subtitle: '' },
-}
+const PAGES: { key: 'services' | 'about' | 'contact'; label: string }[] = [
+  { key: 'services', label: 'Servicios' },
+  { key: 'about', label: 'Sobre mí' },
+  { key: 'contact', label: 'Contacto' },
+]
 
 const nullIfEmpty = (s: string) => (s.trim() ? s : null)
 
 // Texto + destino de un botón del inicio (RF-2). El destino se elige entre secciones o es una URL http(s).
 function ButtonFields({
-  title, label, href, onChange, required,
+  title, label, href, onChange, required, labelLimit, targets, flagInvalidAnchor,
 }: {
   title: string
   label: string
   href: string
   onChange: (label: string, href: string) => void
   required?: boolean
+  labelLimit: TextLimit
+  targets: [string, string][]
+  flagInvalidAnchor: boolean
 }) {
-  const isAnchor = SECTION_TARGETS.some(([v]) => v === href)
-  const mode = isAnchor ? href : href === '' ? '' : URL_MODE
+  const id = useId()
+  const isAnchor = targets.some(([v]) => v === href)
+  // Un destino interno guardado que este template no tiene se muestra tal cual, marcado como no válido.
+  const invalidAnchor = flagInvalidAnchor && !isAnchor && href.startsWith('#')
+  const mode = isAnchor || invalidAnchor ? href : href === '' ? '' : URL_MODE
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <p className="text-sm font-medium text-zinc-700">{title}</p>
@@ -89,22 +95,25 @@ function ButtonFields({
         </Button>
       )}
       <div className="space-y-2">
-        <Label>Texto del botón{required && ' (obligatorio para publicar)'}</Label>
-        <LimitedField value={label} onChange={(v) => onChange(v, href)} limit={L['hero.ctaPrimary.label']} placeholder="Ej: Contactanos" />
+        <Label htmlFor={`${id}-label`}>Texto del botón{required && ' (obligatorio para publicar)'}</Label>
+        <LimitedField id={`${id}-label`} value={label}onChange={(v) => onChange(v, href)} limit={labelLimit} placeholder="Ej: Contactanos" />
       </div>
       <div className="space-y-2">
-        <Label>A dónde lleva{required && ' (obligatorio para publicar)'}</Label>
+        <Label htmlFor={`${id}-href`}>A dónde lleva{required && ' (obligatorio para publicar)'}</Label>
         <NativeSelect
+          id={`${id}-href`}
           value={mode}
           onChange={(e) => onChange(label, e.target.value === URL_MODE ? 'https://' : e.target.value)}
         >
           <option value="">Elegí un destino…</option>
-          {SECTION_TARGETS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+          {invalidAnchor && <option value={href}>{href} (no válido en tu web)</option>}
+          {targets.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
           <option value={URL_MODE}>Otra dirección (URL)</option>
         </NativeSelect>
+        {invalidAnchor && <p className="text-xs text-destructive">Este destino no existe en tu web. Elegí otro para poder publicar.</p>}
         {mode === URL_MODE && (
           <>
-            <Input value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://..." />
+            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://..." />
             {!/^https?:\/\//i.test(href) && (
               <p className="text-xs text-destructive">Tiene que empezar con http:// o https:// para poder publicarse.</p>
             )}
@@ -115,59 +124,50 @@ function ButtonFields({
   )
 }
 
-export default function NegocioPage() {
-  const { siteId } = useUser()
+function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
+  const template = config?.template ?? 'landing'
+  const portfolio = template === 'portfolio'
+  const professional = template === 'profesional'
+  const P = CONTRACTS.profesional // campos que solo tiene el contrato profesional
+  const CONTRACT = contractFor(template)
+  const L = CONTRACT.limits
+  const examples = examplesFor(template)
+  const [pro, setPro] = useState(() => professionalForm(config))
+  // Portfolio no tiene secciones de servicios ni testimonios; el catálogo se llama «Proyectos».
+  const restaurant = template === 'restaurante'
+  const R = CONTRACTS.restaurante // campos que solo tiene el contrato de restaurante
+  const sections: { key: TitleKey; label: string }[] = restaurant
+    ? RESTAURANT_SECTIONS
+    : SECTIONS.filter((s) => !portfolio || s.key === 'products' || s.key === 'contact').map((s) => (portfolio && s.key === 'products' ? { ...s, label: 'Proyectos' } : s))
+  const targets = anchorsFor(template)
+  const [pf, setPf] = useState({ profession: config?.profession ?? '', cv_url: config?.cv_url ?? '' })
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  const [fields, setFields] = useState({
-    business_name: '', tagline: '', description: '',
-    phone: '', whatsapp: '', email: '',
-    address: '', map_embed_url: '', hero_title: '', hero_subtitle: '',
-    about_title: '', about_body: '',
-    hero_cta_primary_label: '', hero_cta_primary_href: '',
-    hero_cta_secondary_label: '', hero_cta_secondary_href: '',
-    language: 'es',
-  })
-  const [hours, setHours] = useState<HoursSchedule>(EMPTY_HOURS)
-  const [stats, setStats] = useState<AboutStat[]>([])
-  const [highlights, setHighlights] = useState<string[]>([])
-  const [titles, setTitles] = useState<Titles>(EMPTY_TITLES)
-
-  useEffect(() => {
-    if (!siteId) return
-    getSiteConfig(siteId).then((config) => {
-      if (!config) return
-      setFields({
-        business_name: config.business_name ?? '',
-        tagline: config.tagline ?? '',
-        description: config.description ?? '',
-        phone: config.phone ?? '',
-        whatsapp: config.whatsapp ?? '',
-        email: config.email ?? '',
-        address: config.address ?? '',
-        map_embed_url: config.map_embed_url ?? '',
-        hero_title: config.hero_title ?? '',
-        hero_subtitle: config.hero_subtitle ?? '',
-        about_title: config.about_title ?? '',
-        about_body: config.about_body ?? '',
-        hero_cta_primary_label: config.hero_cta_primary_label ?? '',
-        hero_cta_primary_href: config.hero_cta_primary_href ?? '',
-        hero_cta_secondary_label: config.hero_cta_secondary_label ?? '',
-        hero_cta_secondary_href: config.hero_cta_secondary_href ?? '',
-        language: config.language ?? 'es',
-      })
-      setHours({ ...EMPTY_HOURS, ...(config.hours ?? {}) })
-      setStats(config.about_stats ?? [])
-      setHighlights(config.about_highlights ?? [])
-      setTitles({
-        services: { title: config.section_titles?.services?.title ?? '', subtitle: config.section_titles?.services?.subtitle ?? '' },
-        products: { title: config.section_titles?.products?.title ?? '', subtitle: config.section_titles?.products?.subtitle ?? '' },
-        testimonials: { title: config.section_titles?.testimonials?.title ?? '', subtitle: config.section_titles?.testimonials?.subtitle ?? '' },
-        contact: { title: config.section_titles?.contact?.title ?? '', subtitle: config.section_titles?.contact?.subtitle ?? '' },
-      })
-    })
-  }, [siteId])
+  const [fields, setFields] = useState(() => ({
+    business_name: config?.business_name ?? '',
+    tagline: config?.tagline ?? '',
+    description: config?.description ?? '',
+    phone: config?.phone ?? '',
+    whatsapp: config?.whatsapp ?? '',
+    email: config?.email ?? '',
+    address: config?.address ?? '',
+    map_embed_url: config?.map_embed_url ?? '',
+    hero_title: config?.hero_title ?? '',
+    hero_subtitle: config?.hero_subtitle ?? '',
+    about_title: config?.about_title ?? '',
+    about_body: config?.about_body ?? '',
+    hero_cta_primary_label: config?.hero_cta_primary_label ?? '',
+    hero_cta_primary_href: config?.hero_cta_primary_href ?? '',
+    hero_cta_secondary_label: config?.hero_cta_secondary_label ?? '',
+    hero_cta_secondary_href: config?.hero_cta_secondary_href ?? '',
+    language: config?.language ?? 'es',
+  }))
+  const [hours, setHours] = useState(() => hoursForm(config?.hours))
+  const [stats, setStats] = useState(() => statList(config?.about_stats))
+  const [highlights, setHighlights] = useState(() => textList(config?.about_highlights))
+  const [titles, setTitles] = useState(() => titlesForm(config?.section_titles, TITLE_KEYS))
+  const [directions, setDirections] = useState(config?.directions_url ?? '')
 
   function set(key: keyof typeof fields) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -180,10 +180,9 @@ export default function NegocioPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!siteId) return
     // Se guarda lo escrito aunque pase un límite (RF-7); solo se descartan filas totalmente vacías.
     const section_titles = Object.fromEntries(
-      SECTIONS.flatMap(({ key }) => {
+      sections.flatMap(({ key }) => {
         const entry = Object.fromEntries(
           Object.entries(titles[key]).filter(([, v]) => v.trim())
         )
@@ -193,16 +192,23 @@ export default function NegocioPage() {
     startTransition(async () => {
       const { error } = await upsertSiteConfig(siteId, {
         ...fields,
+        // Columnas propias de cada template: a los demás no se les envían.
+        ...(portfolio ? { profession: pf.profession, cv_url: nullIfEmpty(pf.cv_url.trim()) } : {}),
+        ...(professional ? professionalColumns(pro) : {}),
+        // La web profesional arma el mapa con la dirección y no tiene horarios: `undefined` no viaja a la base.
+        map_embed_url: professional ? undefined : fields.map_embed_url,
         about_title: nullIfEmpty(fields.about_title),
         about_body: nullIfEmpty(fields.about_body),
         hero_cta_primary_label: nullIfEmpty(fields.hero_cta_primary_label),
         hero_cta_primary_href: nullIfEmpty(fields.hero_cta_primary_href),
         hero_cta_secondary_label: nullIfEmpty(fields.hero_cta_secondary_label),
         hero_cta_secondary_href: nullIfEmpty(fields.hero_cta_secondary_href),
-        about_stats: stats.filter((s) => s.value.trim() || s.label.trim()),
+        // Restaurante no tiene cifras; «Cómo llegar» es solo suyo. El contrato no admite espacios en las URL.
+        about_stats: restaurant ? undefined : stats.filter((s) => s.value.trim() || s.label.trim()),
+        ...(restaurant ? { directions_url: nullIfEmpty(directions.trim()), map_embed_url: fields.map_embed_url.trim() } : {}),
         about_highlights: highlights.filter((h) => h.trim()),
         section_titles,
-        hours,
+        hours: professional ? undefined : hours,
       })
       if (error) { toast.error(saveErrorMessage(error)); return }
       setSaved(true)
@@ -228,15 +234,34 @@ export default function NegocioPage() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="business_name">Nombre del negocio</Label>
-              <LimitedField id="business_name" value={fields.business_name} onChange={setText('business_name')} limit={L['name']} placeholder="Ej: La Esquina" />
+              <LimitedField id="business_name" value={fields.business_name} onChange={setText('business_name')} limit={L['name']} placeholder={examples.businessName} />
             </div>
+            {professional && (
+              <div className="space-y-2">
+                <Label htmlFor="specialty">Especialidad (obligatoria para publicar)</Label>
+                <LimitedField id="specialty" value={pro.profession} onChange={(v) => setPro((p) => ({ ...p, profession: v }))} limit={P.limits.specialty} placeholder="Ej: Kinesiología deportiva" />
+              </div>
+            )}
+            {portfolio && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="profession">Profesión (obligatoria para publicar)</Label>
+                  <LimitedField id="profession" value={pf.profession} onChange={(v) => setPf((p) => ({ ...p, profession: v }))} limit={L['profession' as keyof typeof L]} placeholder="Ej: Fotógrafa de bodas" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cv_url">Enlace al CV (opcional)</Label>
+                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://..." />
+                  {needsFullUrl(pf.cv_url) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                </div>
+              </>
+            )}
             <div className="space-y-2">
               <Label htmlFor="tagline">Eslogan</Label>
               <LimitedField id="tagline" value={fields.tagline} onChange={setText('tagline')} limit={L['tagline']} placeholder="Una frase corta que te representa" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="description">Descripción</Label>
-              <LimitedField id="description" multiline value={fields.description} onChange={setText('description')} limit={L['description']} placeholder="Contá de qué se trata tu negocio..." />
+              <LimitedField id="description" multiline value={fields.description} onChange={setText('description')} limit={L['description']} placeholder={examples.description} />
             </div>
           </CardContent>
         </Card>
@@ -256,21 +281,25 @@ export default function NegocioPage() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="hero_title">Título principal</Label>
-              <LimitedField id="hero_title" value={fields.hero_title} onChange={setText('hero_title')} limit={L['hero.headline']} placeholder="Bienvenidos a nuestro local" />
+              <LimitedField id="hero_title" value={fields.hero_title} onChange={setText('hero_title')} limit={L['hero.headline']} placeholder={examples.headline} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="hero_subtitle">Subtítulo</Label>
-              <LimitedField id="hero_subtitle" multiline value={fields.hero_subtitle} onChange={setText('hero_subtitle')} limit={L['hero.subheadline']} placeholder="La mejor calidad al mejor precio" />
+              <LimitedField id="hero_subtitle" multiline value={fields.hero_subtitle} onChange={setText('hero_subtitle')} limit={L['hero.subheadline']} placeholder={examples.subheadline} />
             </div>
             <ButtonFields
               title="Botón principal"
               required
+              labelLimit={L['hero.ctaPrimary.label']}
+              targets={targets} flagInvalidAnchor={portfolio || professional || restaurant}
               label={fields.hero_cta_primary_label}
               href={fields.hero_cta_primary_href}
               onChange={(l, h) => setFields((p) => ({ ...p, hero_cta_primary_label: l, hero_cta_primary_href: h }))}
             />
             <ButtonFields
               title="Botón secundario (opcional)"
+              labelLimit={L['hero.ctaPrimary.label']}
+              targets={targets} flagInvalidAnchor={portfolio || professional || restaurant}
               label={fields.hero_cta_secondary_label}
               href={fields.hero_cta_secondary_href}
               onChange={(l, h) => setFields((p) => ({ ...p, hero_cta_secondary_label: l, hero_cta_secondary_href: h }))}
@@ -279,17 +308,33 @@ export default function NegocioPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Quiénes somos</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{professional ? 'Sobre mí' : restaurant ? 'Nosotros' : 'Quiénes somos'}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="about_title">Título</Label>
-              <LimitedField id="about_title" value={fields.about_title} onChange={setText('about_title')} limit={L['about.title']} />
+              <LimitedField id="about_title" value={fields.about_title} onChange={setText('about_title')} limit={L['about.title']} placeholder={restaurant ? RESTAURANT_EXAMPLES.aboutTitle : undefined} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="about_body">Texto</Label>
               <LimitedField id="about_body" multiline rows={4} value={fields.about_body} onChange={setText('about_body')} limit={L['about.body']} />
             </div>
 
+            {professional && (
+              <>
+                <CredentialList
+                  legend="Formación" noun="formación" max={P.maxItems['about.education']}
+                  items={pro.education} onChange={(education) => setPro((p) => ({ ...p, education }))}
+                  limits={{ title: P.limits['about.education[].title'], place: P.limits['about.education[].place'], period: P.limits['about.education[].period'] }}
+                />
+                <CredentialList
+                  legend="Experiencia" noun="experiencia" max={P.maxItems['about.experience']}
+                  items={pro.experience} onChange={(experience) => setPro((p) => ({ ...p, experience }))}
+                  limits={{ title: P.limits['about.experience[].title'], place: P.limits['about.experience[].place'], period: P.limits['about.experience[].period'] }}
+                />
+              </>
+            )}
+
+            {!restaurant && (
             <div className="space-y-2">
               <Label>Cifras (opcional, hasta {CONTRACT.maxItems['about.stats']})</Label>
               {stats.map((s, i) => (
@@ -310,15 +355,17 @@ export default function NegocioPage() {
                 <Plus size={14} /><span className="ml-1">Agregar cifra</span>
               </Button>
             </div>
+            )}
 
             <div className="space-y-2">
               <Label>Destacados (opcional, hasta {CONTRACT.maxItems['about.highlights']})</Label>
               {highlights.map((h, i) => (
                 <div key={i} className="flex items-start gap-2">
-                  <div className="flex-1">
-                    <LimitedField value={h} onChange={(v) => setHighlights((a) => a.map((x, j) => (j === i ? v : x)))} limit={L['about.highlights[]']} />
+                  <div className="min-w-0 flex-1">
+                    <Label htmlFor={`highlight-${i}`} className="sr-only">Destacado {i + 1}</Label>
+                    <LimitedField id={`highlight-${i}`} value={h} onChange={(v) => setHighlights((a) => a.map((x, j) => (j === i ? v : x)))} limit={L['about.highlights[]']} placeholder={restaurant ? RESTAURANT_EXAMPLES.highlight : undefined} />
                   </div>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Quitar destacado" onClick={() => setHighlights((a) => a.filter((_, j) => j !== i))}>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Quitar destacado ${i + 1}`}onClick={() => setHighlights((a) => a.filter((_, j) => j !== i))}>
                     <Trash2 size={15} />
                   </Button>
                 </div>
@@ -351,49 +398,117 @@ export default function NegocioPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email de contacto</Label>
-              <LimitedField id="email" value={fields.email} onChange={setText('email')} limit={L['contact.email']} placeholder="contacto@minegocio.com" />
+              <LimitedField id="email" value={fields.email} onChange={setText('email')} limit={L['contact.email']} placeholder={examples.email} />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="address">Dirección</Label>
-              <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={L['contact.address']} placeholder="Calle 123, Ciudad" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="map_embed_url">URL del mapa de Google Maps</Label>
-              <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
-              <NotPublishedNotice />
-            </div>
+            {!restaurant && (
+              <div className="space-y-2">
+                <Label htmlFor="address">Dirección</Label>
+                <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={L['contact.address']} placeholder="Calle 123, Ciudad" />
+              </div>
+            )}
+            {professional ? (
+              <p className="text-xs text-zinc-500">Con la dirección, tu web muestra el mapa. Sin dirección no hay mapa.</p>
+            ) : !restaurant && (
+              <div className="space-y-2">
+                <Label htmlFor="map_embed_url">URL del mapa de Google Maps</Label>
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
+                <NotPublishedNotice />
+              </div>
+            )}
           </CardContent>
         </Card>
 
+        {restaurant && (
+          <Card>
+            <CardHeader><CardTitle className="text-base">Ubicación</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="address">Dirección del local</Label>
+                <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={R.limits['location.address']} placeholder={RESTAURANT_EXAMPLES.address} />
+                <p className="text-xs text-zinc-500">Para mostrar el mapa o «Cómo llegar» hace falta la dirección.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="map_embed_url">Mapa de Google Maps (opcional)</Label>
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
+                <p className="text-xs text-zinc-500">En Google Maps: Compartir → Insertar un mapa, y pegá la dirección que empieza con https:// dentro de src.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="directions_url">Enlace de «Cómo llegar» (opcional)</Label>
+                <Input id="directions_url" inputMode="url" value={directions} onChange={(e) => setDirections(e.target.value)} placeholder={RESTAURANT_EXAMPLES.directions} />
+                {needsFullUrl(directions) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                <p className="text-xs text-zinc-500">Si lo dejás vacío, el botón busca tu dirección en Google Maps.</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {professional && (
+          <>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Turnos online</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                <Label htmlFor="calcom_url">Enlace de turnos de Cal.com (opcional)</Label>
+                <LimitedField id="calcom_url" value={pro.calcom_url} onChange={(v) => setPro((p) => ({ ...p, calcom_url: v }))} limit={P.limits['booking.calcomUrl']} placeholder="https://cal.com/tu-nombre/consulta" />
+                {needsCalcomUrl(pro.calcom_url) && <p className="text-xs text-destructive">Tiene que ser una dirección de Cal.com, como https://cal.com/tu-nombre. Se guarda igual, pero hace falta corregirla para publicar.</p>}
+                <p className="text-xs text-zinc-500">Pegá el enlace de tu página de reservas. Si lo dejás vacío, tu web no muestra turnos.</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="text-base">Páginas propias</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-zinc-500">Activá las secciones que quieras en una página aparte. Las demás quedan en Inicio. La página «Sobre mí» necesita título y texto.</p>
+                {PAGES.map(({ key, label }) => (
+                  <div key={key} className="flex items-center justify-between gap-4">
+                    <Label htmlFor={`page-${key}`}>{label} en página propia</Label>
+                    <Switch id={`page-${key}`} checked={pro.pages[key]} onCheckedChange={(v) => setPro((p) => ({ ...p, pages: { ...p.pages, [key]: v } }))} />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {!professional && (
         <Card>
           <CardHeader><CardTitle className="text-base">Horarios de atención</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <NotPublishedNotice />
+            {restaurant
+              ? <p className="text-xs text-zinc-500">Tu web muestra solo los días que completes.</p>
+              : <NotPublishedNotice />}
             {DAYS.map(({ key, label }) => (
               <div key={key} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 text-sm text-zinc-600">{label}</span>
-                <Input
-                  value={hours[key] ?? ''}
-                  onChange={(e) => setHours((h) => ({ ...h, [key]: e.target.value }))}
-                  placeholder="Ej: 9:00 a 18:00 o Cerrado"
-                  className="text-sm"
-                />
+                <Label htmlFor={`hours-${key}`} className="w-24 shrink-0 text-sm font-normal text-zinc-600">{label}</Label>
+                {restaurant ? (
+                  <div className="min-w-0 flex-1">
+                    <LimitedField id={`hours-${key}`} value={hours[key]} onChange={(v) => setHours((h) => ({ ...h, [key]: v }))} limit={R.limits['schedule[].hours']} placeholder={RESTAURANT_EXAMPLES.hours} />
+                  </div>
+                ) : (
+                  <Input
+                    id={`hours-${key}`}
+                    value={hours[key]}
+                    onChange={(e) => setHours((h) => ({ ...h, [key]: e.target.value }))}
+                    placeholder="Ej: 9:00 a 18:00 o Cerrado"
+                    className="text-sm"
+                  />
+                )}
               </div>
             ))}
           </CardContent>
         </Card>
+        )}
 
         <Card>
           <CardHeader><CardTitle className="text-base">Títulos de las secciones (opcional)</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <p className="text-xs text-zinc-500">Si los dejás vacíos, la web usa un título neutro y no muestra subtítulo.</p>
-            {SECTIONS.map(({ key, label }) => (
+            {sections.map(({ key, label }) => (
               <div key={key} className="space-y-2 rounded-lg border p-3">
                 <p className="text-sm font-medium text-zinc-700">{label}</p>
-                <Label>Título</Label>
-                <LimitedField value={titles[key].title} onChange={(v) => setTitles((t) => ({ ...t, [key]: { ...t[key], title: v } }))} limit={L[`sections.${key}.title`]} />
-                <Label>Subtítulo</Label>
-                <LimitedField value={titles[key].subtitle} onChange={(v) => setTitles((t) => ({ ...t, [key]: { ...t[key], subtitle: v } }))} limit={L[`sections.${key}.subtitle`]} />
+                <Label htmlFor={`section-${key}-title`}>Título</Label>
+                <LimitedField id={`section-${key}-title`} value={titles[key].title} onChange={(v) => setTitles((t) => ({ ...t, [key]: { ...t[key], title: v } }))} limit={L[`sections.${key}.title` as keyof typeof L]} />
+                <Label htmlFor={`section-${key}-subtitle`}>Subtítulo</Label>
+                <LimitedField id={`section-${key}-subtitle`} value={titles[key].subtitle} onChange={(v) => setTitles((t) => ({ ...t, [key]: { ...t[key], subtitle: v } }))} limit={L[`sections.${key}.subtitle` as keyof typeof L]} />
               </div>
             ))}
           </CardContent>
@@ -404,4 +519,8 @@ export default function NegocioPage() {
       </form>
     </div>
   )
+}
+
+export default function NegocioPage() {
+  return <SiteConfigGate>{(siteId, config) => <NegocioForm siteId={siteId} config={config} />}</SiteConfigGate>
 }

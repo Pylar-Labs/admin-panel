@@ -4,22 +4,24 @@ import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { AlertCircle, CheckCircle2, Loader2, Rocket } from 'lucide-react'
 import { publish, retry, getStatus } from './actions'
+import { useSiteTemplate } from '@/hooks/useSiteTemplate'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { SECTION_LABELS } from '@/lib/publish/locate-errors'
+import { sectionLabel } from '@/lib/publish/locate-errors'
 import type { LocatedError, Section } from '@/lib/publish/locate-errors'
 import type { PublishResult, PublishStatus } from '@/lib/publish/publish'
+import { formatPublishedAt, visibleResult } from '@/lib/publish/view'
 
 const PATHS: Record<Section, string> = {
   negocio: '/admin/negocio', servicios: '/admin/servicios', catalogo: '/admin/catalogo',
-  testimonios: '/admin/testimonios', imagenes: '/admin/imagenes', redes: '/admin/redes',
+  testimonios: '/admin/testimonios', imagenes: '/admin/imagenes', redes: '/admin/redes', pagina: '/admin/pagina',
 }
 const POLL_MS = 5000
 
 function StatusLine({ status }: { status: PublishStatus | null }) {
   if (!status) return <p className="text-sm text-zinc-500">Consultando el estado…</p>
-  const when = status.publishedAt ? new Date(status.publishedAt).toLocaleString('es-AR') : null
+  const when = status.publishedAt ? formatPublishedAt(status.publishedAt) : null
   switch (status.status) {
     case 'publishing':
       return <p className="flex items-center gap-2 text-sm text-zinc-700"><Loader2 size={15} className="animate-spin" />Hay una publicación en curso (puede ser de otra persona de tu sitio).</p>
@@ -35,6 +37,7 @@ function StatusLine({ status }: { status: PublishStatus | null }) {
 }
 
 function ErrorList({ errors }: { errors: LocatedError[] }) {
+  const { template } = useSiteTemplate()
   return (
     <Alert variant="destructive">
       <AlertCircle />
@@ -47,7 +50,7 @@ function ErrorList({ errors }: { errors: LocatedError[] }) {
               <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
                 {e.locations.map((l, j) => (
                   <Link key={j} href={PATHS[l.section]} className="underline underline-offset-2">
-                    {SECTION_LABELS[l.section]} › {l.field}{l.item ? ` (${l.item})` : ''}
+                    {sectionLabel(l.section, template)} ›{l.field}{l.item ? ` (${l.item})` : ''}
                   </Link>
                 ))}
               </p>
@@ -60,7 +63,7 @@ function ErrorList({ errors }: { errors: LocatedError[] }) {
 }
 
 function ResultNotice({ result }: { result: PublishResult }) {
-  if (result.status === 'saved') return <p className="text-sm text-zinc-700">Datos guardados y enviados a tu web. Esperando a que termine de construirse…</p>
+  if (result.status === 'saved') return null
   if (result.status === 'errors') return <ErrorList errors={result.errors} />
   return (
     <Alert variant={result.status === 'deploy_failed' ? 'default' : 'destructive'}>
@@ -93,6 +96,8 @@ export default function PublicarPage() {
     const id = setInterval(refresh, POLL_MS)
     return () => clearInterval(id)
   }, [inProgress, refresh])
+
+  const notice = result && visibleResult(result, status?.status)
 
   function run(action: typeof publish) {
     setResult(null)
@@ -127,11 +132,11 @@ export default function PublicarPage() {
               {isPending ? <Loader2 size={15} className="animate-spin" /> : <Rocket size={15} />}
               {isPending ? 'Publicando…' : 'Publicar mis cambios'}
             </Button>
-            {status?.status === 'deploy_failed' && (
+            {status?.canRetry && (
               <Button variant="outline" onClick={() => run(retry)} disabled={isPending}>Reintentar sin volver a validar</Button>
             )}
           </div>
-          {result && <ResultNotice result={result} />}
+          {notice && <ResultNotice result={notice} />}
         </CardContent>
       </Card>
     </div>

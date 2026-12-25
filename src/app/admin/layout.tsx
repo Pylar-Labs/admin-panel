@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Sidebar } from '@/components/admin/Sidebar'
@@ -8,8 +8,8 @@ import { Header } from '@/components/admin/Header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useUser } from '@/hooks/useUser'
 import { useActiveSite } from '@/hooks/useActiveSite'
+import { useSiteLoad } from '@/hooks/useSiteLoad'
 import { getSiteConfig } from '@/lib/supabase/queries'
-import type { SiteConfig } from '@/types/database'
 
 // Páginas del admin que no editan datos de un sitio: se pueden abrir sin haber elegido cliente.
 const NO_CLIENT_NEEDED = ['/admin/clientes', '/admin/cuenta']
@@ -20,18 +20,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname()
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null)
-
-  useEffect(() => {
-    if (!siteId) return
-    let cancelled = false
-    getSiteConfig(siteId).then((config) => {
-      if (!cancelled) setSiteConfig(config)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [siteId])
+  const { state: siteConfig } = useSiteLoad(siteId, getSiteConfig)
 
   if (loading) {
     return (
@@ -42,8 +31,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   const blocked = isAdmin && !siteId && !NO_CLIENT_NEEDED.some((p) => pathname.startsWith(p))
-  // La configuración cargada puede ser de otro sitio mientras llega la nueva: se usa solo si coincide.
-  const loadedName = siteConfig?.site_id === siteId ? siteConfig.business_name : null
+  const loadedName = siteConfig.status === 'ready' ? siteConfig.data?.business_name ?? null : null
   const businessName = isAdmin ? loadedName ?? active?.businessName ?? null : loadedName
 
   return (

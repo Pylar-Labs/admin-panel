@@ -1,4 +1,5 @@
 import { createClient } from './client'
+import { unwrapRead } from '../site-load'
 import type {
   SiteConfig,
   GalleryImage,
@@ -11,19 +12,19 @@ import type {
 
 export async function getSiteConfig(siteId: string): Promise<SiteConfig | null> {
   const supabase = createClient()
-  const { data } = await supabase
+  const result = await supabase
     .from('site_config')
     .select('*')
     .eq('site_id', siteId)
     .maybeSingle() // un sitio sin configuración no es un error: devuelve null, sin respuesta 406
-  return data
+  return unwrapRead<SiteConfig>(result) // una lectura fallida lanza: nunca se confunde con «sin fila»
 }
 
 // Solo actualiza: crear la configuración de un sitio es cosa de la agencia (spec 004).
 // Un upsert falla para el cliente aunque la fila exista, porque Postgres comprueba antes la regla de alta.
 export async function upsertSiteConfig(
   siteId: string,
-  values: Partial<Omit<SiteConfig, 'id' | 'site_id' | 'created_at'>>
+  values: Partial<Omit<SiteConfig, 'id' | 'site_id' | 'created_at' | 'template' | 'plan' | 'ga4_id' | 'meta_pixel_id'>>
 ): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { data, error } = await supabase
@@ -108,12 +109,12 @@ export async function deleteService(id: string): Promise<{ error: string | null 
 
 export async function getProducts(siteId: string): Promise<Product[]> {
   const supabase = createClient()
-  const { data } = await supabase
+  const result = await supabase
     .from('products')
     .select('*')
     .eq('site_id', siteId)
     .order('order', { ascending: true })
-  return data ?? []
+  return unwrapRead<Product[]>(result) ?? [] // una lectura fallida lanza: nunca se confunde con «sin productos»
 }
 
 export async function upsertProduct(

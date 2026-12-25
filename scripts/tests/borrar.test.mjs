@@ -295,7 +295,7 @@ describe('borrado de clientes (spec 006)', () => {
     const row = rows.find((c) => c.siteId === siteId)
     assert.equal(row.repo, 'zz/repo')
     assert.equal(row.projectId, 'prj_zz')
-    assert.deepEqual(Object.keys(row).sort(), ['businessName', 'email', 'projectId', 'repo', 'siteId', 'status'])
+    assert.deepEqual(Object.keys(row).sort(), ['businessName', 'email', 'ga4Id', 'metaPixelId', 'plan', 'projectId', 'repo', 'siteId', 'status', 'template'])
     const json = JSON.stringify(rows)
     assert.ok(!json.includes('hook.example') && !json.includes('zz-publicado'), 'la lista filtra datos de entrega')
     const other = rows.find((c) => c.siteId === sin.siteId)

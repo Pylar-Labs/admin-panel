@@ -2,9 +2,13 @@
 
 import { useState, useTransition, useEffect, useCallback } from 'react'
 import { toast } from 'sonner'
+import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
+import { sectionsFor } from '@/lib/sections'
+import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { useUser } from '@/hooks/useUser'
 import { getServices, upsertService, deleteService } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
+import { examplesFor } from '@/lib/examples'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,15 +19,16 @@ import { SaveButton } from '@/components/admin/SaveButton'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { CONTRACT } from '@/lib/contract/contract.generated'
+import { contractFor } from '@/lib/contract/for-template'
 import { isOverMaxItems } from '@/lib/contract/limits'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
-import type { Service } from '@/types/database'
+import type { Service, SiteTemplate } from '@/types/database'
 
 const EMPTY_FORM = { title: '', description: '', order: 0, icon: '' }
-const L = CONTRACT.limits
 
-export default function ServiciosPage() {
+function ServiciosEditor({ template }: { template: SiteTemplate }) {
+  const CONTRACT = contractFor(template)
+  const L = CONTRACT.limits
   const { siteId } = useUser()
   const [items, setItems] = useState<Service[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -141,10 +146,10 @@ export default function ServiciosPage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                  <button onClick={() => openEdit(item)} className="text-zinc-400 hover:text-zinc-700">
+                  <button onClick={() => openEdit(item)} aria-label={`Editar ${item.title ?? 'servicio'}`} className="text-zinc-400 hover:text-zinc-700">
                     <Pencil size={15} />
                   </button>
-                  <button onClick={() => setConfirmId(item.id)} className="text-zinc-400 hover:text-red-600">
+                  <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.title ?? 'servicio'}`} className="text-zinc-400 hover:text-red-600">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -162,7 +167,7 @@ export default function ServiciosPage() {
           <form onSubmit={handleSave} className="space-y-4 pt-2">
             <div className="space-y-2">
               <Label htmlFor="title">Nombre del servicio</Label>
-              <LimitedField id="title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} limit={L['services[].title']} placeholder="Ej: Corte de cabello" required />
+              <LimitedField id="title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} limit={L['services[].title']} placeholder={examplesFor(template).service} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="desc">Descripción</Label>
@@ -201,5 +206,13 @@ export default function ServiciosPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+export default function ServiciosPage() {
+  return (
+    <SiteConfigGate>
+      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('servicios') ? <ServiciosEditor template={config?.template ?? 'landing'} /> : <SectionNotUsed />)}
+    </SiteConfigGate>
   )
 }

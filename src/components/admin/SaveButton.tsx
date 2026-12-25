@@ -8,6 +8,7 @@ interface SaveButtonProps {
   saved?: boolean
   label?: string
   className?: string
+  disabled?: boolean
 }
 
 export function SaveButton({
@@ -15,9 +16,10 @@ export function SaveButton({
   saved = false,
   label = 'Guardar cambios',
   className,
+  disabled = false,
 }: SaveButtonProps) {
   return (
-    <Button type="submit" disabled={isPending} className={className}>
+    <Button type="submit" disabled={isPending || disabled} className={className}>
       {isPending ? (
         <>
           <Loader2 size={15} className="animate-spin" />

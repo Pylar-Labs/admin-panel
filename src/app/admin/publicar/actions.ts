@@ -3,10 +3,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { requireSiteUser } from '@/lib/supabase/require-site-user'
 import { makeDeps } from '@/lib/publish/server-deps'
-import { publishSite, retryDeploy, getPublishStatus } from '@/lib/publish/publish'
+import { publishSite, retryDeploy, getPublishStatus, sectionIssues } from '@/lib/publish/publish'
 import type { PublishResult, PublishStatus } from '@/lib/publish/publish'
-import { buildSiteData } from '@/lib/publish/build-site-data'
-import { locateErrors, errorsForSection } from '@/lib/publish/locate-errors'
 import type { LocatedError, Section } from '@/lib/publish/locate-errors'
 
 // Todas las acciones empiezan por requireSiteUser(): se pueden invocar por fuera de la interfaz y NINGUNA recibe el sitio
@@ -17,7 +15,7 @@ type StatusAction = { ok: true; status: PublishStatus } | Failed
 type IssuesAction = { ok: true; issues: LocatedError[] } | Failed
 
 const UNAVAILABLE: Failed = { ok: false, message: 'No se pudo completar la operación. Intentá de nuevo en unos minutos.' }
-const SECTIONS: Section[] = ['negocio', 'servicios', 'catalogo', 'testimonios', 'imagenes', 'redes']
+const SECTIONS: Section[] = ['negocio', 'servicios', 'catalogo', 'testimonios', 'imagenes', 'redes', 'pagina']
 
 export async function publish(): Promise<PublishAction> {
   const auth = await requireSiteUser()
@@ -57,10 +55,7 @@ export async function getSectionIssues(section: Section): Promise<IssuesAction> 
   try {
     const deps = makeDeps(await createClient())
     const rows = await deps.loadRows(auth.siteId)
-    if (!rows) return { ok: true, issues: [] }
-    const { data, sources } = buildSiteData(rows)
-    const report = deps.validate(data)
-    return { ok: true, issues: errorsForSection(locateErrors(report.errors, data, sources), section) }
+    return { ok: true, issues: rows ? sectionIssues(deps, rows, section) : [] }
   } catch {
     return UNAVAILABLE
   }

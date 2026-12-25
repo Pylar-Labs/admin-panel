@@ -1,0 +1,63 @@
+/* Tokens de la dirección A (evolutiva). Fuente: docs/design.md.
+   Mismos nombres que src/app/globals.css para poder trasladarlos sin renombrar clases.
+   NUEVO = no existe hoy en globals.css. El resto existe; CAMBIA = con otro valor. */
+:root {
+  color-scheme: light;
+  --background: oklch(0.975 0.004 264);            /* #f5f7fa CAMBIA */
+  --foreground: oklch(0.2 0.02 264);               /* #11161f CAMBIA */
+  --card: oklch(1 0 0);                            /* #ffffff */
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.52 0.22 264);                 /* #2258e5 */
+  --primary-foreground: oklch(0.99 0 0);           /* #fcfcfc */
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.955 0.006 264);                 /* #eef0f4 CAMBIA */
+  --muted-foreground: oklch(0.48 0.04 264);        /* #525e75 CAMBIA */
+  --accent: oklch(0.94 0.03 264);                  /* #e1ecff */
+  --accent-foreground: oklch(0.38 0.16 264);       /* #133796 CAMBIA */
+  --destructive: oklch(0.5 0.2 27);                /* #bb0916 CAMBIA */
+  --destructive-surface: oklch(0.965 0.018 27);    /* #ffefed NUEVO */
+  --success: oklch(0.42 0.1 155);                  /* #085c34 NUEVO */
+  --success-surface: oklch(0.95 0.04 155);         /* #daf7e3 NUEVO */
+  --warning: oklch(0.42 0.09 65);                  /* #6e4108 NUEVO */
+  --warning-surface: oklch(0.955 0.05 85);         /* #ffeecb NUEVO */
+  --border: oklch(0.9 0.01 264);                   /* #dbdee5 CAMBIA: solo separadores y tarjetas */
+  --input: oklch(0.62 0.02 264);                   /* #808693 CAMBIA: borde de controles, 3:1 */
+  --ring: oklch(0.52 0.22 264);                    /* #2258e5 */
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--muted-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --radius: 0.625rem;                              /* 10px CAMBIA: rounded-lg 10, rounded-xl 14 */
+  --control-height: 2.75rem;                       /* 44px NUEVO */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);      /* NUEVO */
+  --duration-press: 120ms;                         /* NUEVO */
+  --duration-panel: 200ms;                         /* NUEVO */
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.14 0.015 264);             /* #06090f */
+  --foreground: oklch(0.96 0.005 264);             /* #f0f2f5 */
+  --card: oklch(0.19 0.018 264);                   /* #10141c */
+  --primary: oklch(0.7 0.16 264);                  /* #6b9aff */
+  --primary-foreground: oklch(0.14 0.03 264);      /* #040915 */
+  --muted: oklch(0.23 0.02 264);                   /* #181d27 */
+  --muted-foreground: oklch(0.74 0.03 264);        /* #a1abbe */
+  --accent: oklch(0.28 0.06 264);                  /* #192846 */
+  --accent-foreground: oklch(0.87 0.08 264);       /* #bad4ff */
+  --destructive: oklch(0.77 0.13 27);              /* #fc9287 */
+  --destructive-surface: oklch(0.25 0.06 27);      /* #391411 */
+  --success: oklch(0.84 0.12 155);                 /* #87e2a8 */
+  --success-surface: oklch(0.27 0.05 155);         /* #0f2e1b */
+  --warning: oklch(0.86 0.12 85);                  /* #f5cb70 */
+  --warning-surface: oklch(0.28 0.05 75);          /* #372508 */
+  --border: oklch(1 0 0 / 0.12);                   /* #2d3037 sobre tarjeta */
+  --input: oklch(0.57 0.02 264);                   /* #717884 */
+  --ring: oklch(0.75 0.15 264);                    /* #7dabff */
+}

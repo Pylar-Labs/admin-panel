@@ -24,6 +24,36 @@ export function storagePathFromUrl(url: string | null | undefined, bucket: strin
   return path
 }
 
+// Ruta nueva en cada subida: nunca se reemplaza un archivo que la web publicada pueda estar usando. `base` empieza por `<site_id>/`.
+// Los archivos que quedan sin referencia se aceptan: se van al borrar el cliente (borrado de todo el prefijo).
+export const uniquePath = (base: string, fileName: string) => `${base}-${crypto.randomUUID()}-${safeFileName(fileName)}`
+
+// Guarda y, solo si salió bien, borra los archivos que quedaron sin uso, siempre dentro de la carpeta del sitio.
+export async function saveThenRemove<E>(
+  save: () => Promise<{ error?: E | null }>, urls: (string | null | undefined)[], siteId: string, remove: (path: string) => Promise<unknown>
+): Promise<E | null> {
+  const { error } = await save()
+  if (error) return error
+  for (const url of urls) {
+    const path = storagePathFromUrl(url, 'images', siteId)
+    if (path) await remove(path)
+  }
+  return null
+}
+
+type MainImages = { logo: string | null; hero: string | null }
+
+// Templates cuyas fotos (principal, galería) van en lo publicado: su archivo no se borra al quitarlas o reemplazarlas.
+export const publishedImages = (template: string | null | undefined) =>
+  template === 'portfolio' || template === 'profesional' || template === 'restaurante'
+
+// Archivos a borrar tras guardar el logo y la imagen principal: los que se quitaron o reemplazaron. Si la imagen principal va en lo
+// publicado (portfolio y profesional), ninguno: borrarla rompería la web hasta volver a publicar.
+export function removedMainImages(published: boolean, saved: MainImages, next: MainImages): string[] {
+  if (published) return []
+  return [saved.logo, saved.hero].filter((url): url is string => !!url && url !== next.logo && url !== next.hero)
+}
+
 // Nombre de archivo que el almacenamiento acepta: sin acentos ni `ñ` (rechaza la clave con InvalidKey), sin espacios ni símbolos
 // (`#`, `?`, `%`, barras), sin puntos ni guiones al inicio ni al final y de largo acotado. Conserva la extensión.
 export function safeFileName(name: string): string {
