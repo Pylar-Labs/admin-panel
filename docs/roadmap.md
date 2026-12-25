@@ -18,7 +18,7 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 
 ## Ahora
 - [x] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, con aviso de cookies, como promete el plan Catálogo · origen: persona · `odd/tasks/seo-y-analitica.md` · trabajo en los templates · listo cuando: una web publicada tiene las etiquetas con su dominio real, y la analítica no carga nada hasta que el visitante acepta
-- [x] R10 Dar de alta un sitio crea solo su repositorio, su proyecto de Vercel y sus datos de entrega · origen: persona · `odd/tasks/alta-automatica.md` (verificada el 2026-12-25 con un alta y dos publicaciones reales de un cliente landing; en la rama, sin subir a GitHub)
+- [x] R10 Dar de alta un sitio crea solo su repositorio, su proyecto de Vercel y sus datos de entrega · origen: persona · `odd/tasks/alta-automatica.md` (verificada el 2026-12-25 con un alta y dos publicaciones reales de un cliente landing)
 
 ## Siguiente
 

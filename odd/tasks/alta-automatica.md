@@ -1,6 +1,6 @@
 # ODD alta-automatica
-Estado: hecha, sin subir · Rama: feature/alta-automatica (desde `master` `3fbfc24`) · Entrega: ask-on-risk
-Siguiente paso: unir primero `fix/actualizar-next`; después, subir esta rama (por pedir).
+Estado: hecha, en PR sin unir · Rama: feature/alta-automatica (desde `master` `3fbfc24`) · Entrega: ask-on-risk
+Siguiente paso: repetir `test:db` (lo corre la persona) y unir el PR.
 
 ## Specs
 - S1: dar de alta un cliente crea, además del usuario y su sitio, su repositorio en `Pylar-Labs` desde `template-<template>`, su proyecto de Vercel conectado a él y los datos de entrega en `site_deploy` (repositorio, rama, proyecto y enlace de despliegue). Check: el cliente nuevo publica sin correr `set-site-deploy.mjs`.
@@ -44,4 +44,5 @@ Siguiente paso: unir primero `fix/actualizar-next`; después, subir esta rama (p
 - L16 (T2, 2026-12-25): «ZZ Alta» publicó sin correr ningún script (~27 s) y republicó sin cambios (~31 s); web vista a 375. Persona: «sí, te autorizo, seguí»: con todo en verde, borrar «ZZ Alta» del panel y commit LOCAL en `feature/alta-automatica`. Ajustes menores del recheck y Next 16.5.3 en este árbol, en curso.
 - L17 (2026-12-25): Vercel confirma la construcción nueva al republicar sin cambios (mismo commit). Ajustes A-D hechos (RED 5, GREEN 96/96 en esos archivos) y Next 16.5.3 en este árbol: test 288/288, tsc 0, lint 0 errores, build OK. Repaso en navegador y borrado de «ZZ Alta» en curso.
 - L18 (2026-12-25): panel con Next 16.5.3 recorrido en el navegador (Clientes a 1280 y 375, claro y oscuro; todas las secciones del cliente; guardar persiste; consola limpia). «ZZ Alta» borrado; quedan a mano su repositorio y su proyecto. Sin probar en real: reintentar tras un fallo, web sin enlace (S2 y S7, solo con tests), los otros tres templates y el alta desde el panel en línea. Los ajustes A-D no pasaron por el reviewer, y `test:db` se corrió antes de ellos. `next dev` agrega un bloque suyo a `AGENTS.md`: se deja, lo vuelve a crear.
+- L19 (2026-12-25): Next 16.5.3 unido por la persona (PR #21, `df2d412`) y en línea: `/login` 200, `/admin*` redirige. Persona: «cuando esté en línea, subí el alta automática»: push de la rama y PR; unirlo, por pedir.
 - L5 (decisión del agente): paso aparte del alta y no dentro de su «deshacer»: borrar repositorios automáticamente ante un fallo es más peligroso que reintentar. Borrar un cliente sigue sin borrar su repositorio ni su proyecto. Hasta la primera publicación, la web nueva muestra los datos de demostración del template.
