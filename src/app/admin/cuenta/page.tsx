@@ -55,8 +55,8 @@ export default function CuentaPage() {
   return (
     <div className="max-w-xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Mi cuenta</h1>
-        <p className="mt-1 text-sm text-zinc-500">Administrá tu información de acceso.</p>
+        <h1 className="text-xl font-semibold text-foreground">Mi cuenta</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Administrá tu información de acceso.</p>
       </div>
 
       <Card>
@@ -64,8 +64,8 @@ export default function CuentaPage() {
           <CardTitle className="text-base">Correo electrónico</CardTitle>
         </CardHeader>
         <CardContent>
-          <Input value={email} disabled className="bg-zinc-50 text-zinc-500" />
-          <p className="mt-2 text-xs text-zinc-400">El email no se puede cambiar desde aquí.</p>
+          <Input value={email} disabled className="text-muted-foreground" />
+          <p className="mt-2 text-xs text-muted-foreground">El email no se puede cambiar desde aquí.</p>
         </CardContent>
       </Card>
 
@@ -103,7 +103,7 @@ export default function CuentaPage() {
               />
             </div>
             {validationError && (
-              <p role="alert" className="text-sm text-red-600">{validationError}</p>
+              <p role="alert" className="text-sm text-destructive">{validationError}</p>
             )}
             <SaveButton isPending={isPending} saved={saved} label="Actualizar contraseña" />
           </form>

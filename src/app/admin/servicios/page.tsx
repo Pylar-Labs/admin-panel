@@ -115,8 +115,8 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Servicios</h1>
-          <p className="mt-1 text-sm text-zinc-500">Lo que ofrecés a tus clientes.</p>
+          <h1 className="text-xl font-semibold text-foreground">Servicios</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Lo que ofrecés a tus clientes.</p>
         </div>
         <Button onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
@@ -130,7 +130,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
+        <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           Todavía no hay servicios. ¡Agregá el primero!
         </p>
       ) : (
@@ -139,17 +139,17 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
             <Card key={item.id}>
               <CardContent className="flex items-center justify-between gap-4 py-4">
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm text-zinc-900 truncate">{item.title}</p>
+                  <p className="font-medium text-sm text-foreground truncate">{item.title}</p>
                   {item.description && (
-                    <p className="mt-0.5 text-sm text-zinc-500 line-clamp-1">{item.description}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground line-clamp-1">{item.description}</p>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                  <button onClick={() => openEdit(item)} aria-label={`Editar ${item.title ?? 'servicio'}`} className="text-zinc-400 hover:text-zinc-700">
+                  <button onClick={() => openEdit(item)} aria-label={`Editar ${item.title ?? 'servicio'}`} className="text-muted-foreground hover:text-foreground">
                     <Pencil size={15} />
                   </button>
-                  <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.title ?? 'servicio'}`} className="text-zinc-400 hover:text-red-600">
+                  <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.title ?? 'servicio'}`} className="text-muted-foreground hover:text-destructive">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -198,7 +198,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar servicio?</DialogTitle></DialogHeader>
-          <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
+          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>

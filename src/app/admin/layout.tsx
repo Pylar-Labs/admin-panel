@@ -35,7 +35,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const businessName = isAdmin ? loadedName ?? active?.businessName ?? null : loadedName
 
   return (
-    <div className="flex h-screen overflow-hidden bg-muted/30">
+    <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} isAdmin={isAdmin} hasClient={!!siteId} />
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -44,7 +44,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           onMenuClick={() => setSidebarOpen(true)}
         />
         {isAdmin && siteId && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/40 bg-warning-surface px-4 py-2 text-sm text-warning">
             <span className="min-w-0 truncate">
               Estás editando a: <strong>{businessName ?? 'cliente'}</strong>
             </span>

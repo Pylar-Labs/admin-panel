@@ -41,7 +41,7 @@ export default function LoginPage() {
             P
           </div>
           <h1 className="text-3xl font-bold tracking-tight">Pylar Labs</h1>
-          <p className="text-primary-foreground/70 text-base leading-relaxed">
+          <p className="text-primary-foreground/90 text-base leading-relaxed">
             Panel de administración para gestionar el contenido de tu sitio web en minutos.
           </p>
         </div>

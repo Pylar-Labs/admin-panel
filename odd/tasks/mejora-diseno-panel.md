@@ -1,6 +1,6 @@
 # ODD mejora-diseno-panel
-Estado: planificado · Rama: feature/mejora-diseno-panel · Entrega: ask-on-risk
-Siguiente paso: T1, cuando la persona lo pida y con `panel-multi-template` ya commiteada (toca los mismos archivos).
+Estado: en curso · Rama: feature/mejora-diseno-panel (desde `master` `1b31f76`) · Entrega: ask-on-risk
+Siguiente paso: T2. Un commit local por tarea; nada se sube sin pedirlo.
 
 Contexto: lleva el panel a la dirección A de `docs/design.md` (tokens en `docs/design/tokens.css`, maquetas en `docs/design/`). Los hallazgos salen de leer el código el 2026-12-22; los marcados «inferido» se confirman en navegador antes de corregir.
 Fuera de alcance: la posible pérdida de datos por lectura fallida o lenta (se arregla aparte y ANTES; T5 y T7 dependen de eso), los textos «producto» en portfolio (T5 de `panel-multi-template`), el inicio de la dirección C, dependencias nuevas y cambios del contrato.
@@ -57,4 +57,6 @@ Orden por valor; T1 va primero porque el resto se apoya en sus tokens.
 ## Log
 - L1: "la evolutiva, segui con esa"
 - L2 (2026-12-22): auditoría solo desde el código (sin servidor ni sesión). Maquetas a, b y c revisadas en Chrome; la persona eligió A sin el inicio de C. B y C, descartadas con su motivo en `docs/design.md`.
+- L4 (persona, 2026-12-25): «cuando esté en verde, unilo y seguí», «cuando esté en línea, seguí con el repaso de los colores», «cuando termine el repaso, hacé el commit y seguí», «cuando termine la segunda tarea, hacé el commit y seguí»: commits LOCALES por tarea.
+- L5 (T1, 2026-12-25): 91 líneas con color fijo pasan a tokens; incluye además `pagina`, `NativeSelect`, `input`, `textarea`, `login` y `aceptar-invitacion`. Test 288/288, tsc 0, lint 0 errores, build y design-check OK. Navegador, claro y oscuro, 1280 y 375: texto ≥5,69:1 y borde de campo ≥3,40:1. Defecto hallado y corregido: interruptor apagado sin fondo por dos clases pegadas; se vuelve a mirar en el repaso de T2. Sin ver: Servicios y Testimonios (el único cliente es portfolio) y Publicar con sitio propio.
 - L3 (2026-12-22): nada implementado. Quedan por confirmar en navegador los hallazgos inferidos de S5 y S7, el zoom de iOS y la barra del navegador sobre el marco.

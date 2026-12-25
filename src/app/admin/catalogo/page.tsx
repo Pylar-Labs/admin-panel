@@ -179,8 +179,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">{sectionLabel('catalogo', template)}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
+          <h1 className="text-xl font-semibold text-foreground">{sectionLabel('catalogo', template)}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
         <Button onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
@@ -207,7 +207,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <NativeSelect id="cat-currency" value={catalog.currency} onChange={(e) => setCatalog((c) => ({ ...c, currency: e.target.value }))}>
                   {CONTRACT.currencies.map((code) => <option key={code} value={code}>{code}</option>)}
                 </NativeSelect>
-                {NO_DECIMALS.includes(catalog.currency) && <p className="text-xs text-zinc-500">En {catalog.currency} los precios van sin decimales.</p>}
+                {NO_DECIMALS.includes(catalog.currency) && <p className="text-xs text-muted-foreground">En {catalog.currency} los precios van sin decimales.</p>}
               </div>
               {restaurant && (
                 <div className="space-y-2">
@@ -242,7 +242,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       )}
       {restaurant && (
         <>
-          <p className="text-sm text-zinc-500">Los platos salen por su número de orden y las categorías aparecen en el orden de su primer plato.</p>
+          <p className="text-sm text-muted-foreground">Los platos salen por su número de orden y las categorías aparecen en el orden de su primer plato.</p>
           {isOverMaxItems(usedCategories(items.filter((i) => i.active)).length, R.maxItems['menu.categories']) && (
             <p className="text-sm text-destructive">Máximo {R.maxItems['menu.categories']} categorías: se guardan igual, pero hay que dejar {R.maxItems['menu.categories']} para publicar.</p>
           )}
@@ -259,7 +259,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               key={cat}
               onClick={() => setFilter(cat)}
               className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                filter === cat ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                filter === cat ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:bg-border hover:text-foreground'
               }`}
             >
               {cat === 'all' ? 'Todos' : cat}
@@ -280,7 +280,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
           </AlertDescription>
         </Alert>
       ) : filtered.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
+        <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : restaurant ? 'El menú está vacío. ¡Agregá el primer plato!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
         </p>
       ) : (
@@ -289,27 +289,27 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             <div
               key={item.id}
               className={`relative flex gap-3 rounded-xl border p-3 transition-opacity ${
-                item.active ? 'border-zinc-200 bg-white' : 'border-zinc-100 bg-zinc-50 opacity-60'
+                item.active ? 'border-border bg-card' : 'border-border bg-muted'
               }`}
             >
               {item.image_url ? (
-                <img src={item.image_url} alt={item.name ?? ''} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                <img src={item.image_url} alt={item.name ?? ''} className={`h-16 w-16 shrink-0 rounded-lg object-cover${item.active ? '' : ' opacity-60'}`} />
               ) : (
-                <div className="h-16 w-16 shrink-0 rounded-lg bg-zinc-100" />
+                <div className="h-16 w-16 shrink-0 rounded-lg bg-muted" />
               )}
               <div className="flex-1 min-w-0 pb-7">
                 <div className={`flex items-start justify-between gap-1${restaurant ? ' flex-wrap' : ''}`}>
-                  <p className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-zinc-900`}>{item.name}</p>
+                  <p className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-foreground`}>{item.name}</p>
                   {restaurant && item.featured && <Badge variant="outline" className="shrink-0 text-xs">Destacado</Badge>}
                   {item.category && <Badge variant="secondary" className="shrink-0 text-xs">{item.category}</Badge>}
                 </div>
-                {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">{item.description}</p>}
-                {item.price != null && <p className="mt-1 text-xs font-medium text-zinc-700">{item.price.toLocaleString('es-AR', { style: 'currency', currency: catalog.currency })}</p>}
+                {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.description}</p>}
+                {item.price != null && <p className="mt-1 text-xs font-medium text-foreground">{item.price.toLocaleString('es-AR', { style: 'currency', currency: catalog.currency })}</p>}
               </div>
               <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
                 <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                <button onClick={() => openEdit(item)} aria-label={`Editar ${item.name ?? noun}`} className="text-zinc-400 hover:text-zinc-700"><Pencil size={14} /></button>
-                <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name ?? noun}`} className="text-zinc-400 hover:text-red-600"><Trash2 size={14} /></button>
+                <button onClick={() => openEdit(item)} aria-label={`Editar ${item.name ?? noun}`} className="text-muted-foreground hover:text-foreground"><Pencil size={14} /></button>
+                <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name ?? noun}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button>
               </div>
             </div>
           ))}
@@ -367,7 +367,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                   <Label htmlFor="prod-featured">Destacado</Label>
                   <Switch id="prod-featured" checked={form.featured} onCheckedChange={(v) => setForm((f) => ({ ...f, featured: v }))} />
                 </div>
-                <p className="text-xs text-zinc-500">Con el plan Negocio+, los destacados aparecen en la página de inicio. Hasta {MAX_FEATURED}.</p>
+                <p className="text-xs text-muted-foreground">Con el plan Negocio+, los destacados aparecen en la página de inicio. Hasta {MAX_FEATURED}.</p>
                 {form.featured && featuredCount(items, editing?.id, true) > MAX_FEATURED && (
                   <p role="status" className="text-xs text-destructive">Ya hay {MAX_FEATURED} destacados: se guarda igual, pero hay que dejar {MAX_FEATURED} para publicar.</p>
                 )}
@@ -395,7 +395,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar {noun}?</DialogTitle></DialogHeader>
-          <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
+          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>

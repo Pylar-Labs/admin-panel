@@ -77,13 +77,13 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-zinc-700">{label}</p>
+      <p className="text-sm font-medium text-foreground">{label}</p>
 
       <div
         className={cn(
           'relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed transition-colors cursor-pointer',
           'min-h-[140px]',
-          isDragging ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200 hover:border-zinc-400',
+          isDragging ? 'border-foreground bg-muted' : 'border-input hover:border-foreground',
           uploading && 'pointer-events-none opacity-60'
         )}
         onClick={() => inputRef.current?.click()}
@@ -92,7 +92,7 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
         onDrop={handleDrop}
       >
         {uploading && (
-          <div className="flex flex-col items-center gap-2 text-zinc-400">
+          <div className="flex flex-col items-center gap-2 text-muted-foreground">
             <Loader2 size={24} className="animate-spin" />
             <span className="text-xs">Subiendo...</span>
           </div>
@@ -106,16 +106,16 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); handleClear() }}
-              className="absolute top-2 right-2 rounded-full bg-white p-1 shadow hover:bg-red-50"
+              className="absolute top-2 right-2 rounded-full bg-card p-1 shadow hover:bg-destructive-surface"
               aria-label="Eliminar imagen"
             >
-              <X size={14} className="text-zinc-500" />
+              <X size={14} className="text-muted-foreground" />
             </button>
           </>
         )}
 
         {!uploading && !currentUrl && (
-          <div className="flex flex-col items-center gap-2 text-zinc-400 px-4 py-6">
+          <div className="flex flex-col items-center gap-2 text-muted-foreground px-4 py-6">
             <Upload size={22} />
             <span className="text-xs text-center">Hacé clic o arrastrá una imagen aquí</span>
           </div>

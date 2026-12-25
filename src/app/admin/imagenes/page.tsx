@@ -34,7 +34,7 @@ function AltField({ id, value, onChange, limit, placeholder, missing }: {
     <div className="space-y-2 pt-2">
       <Label htmlFor={id}>Texto alternativo de la foto (obligatorio si hay foto)</Label>
       <LimitedField id={id} value={value} onChange={onChange} limit={limit} placeholder={placeholder} />
-      <p className="text-xs text-zinc-500">Describe la foto para quien no puede verla.</p>
+      <p className="text-xs text-muted-foreground">Describe la foto para quien no puede verla.</p>
       {missing && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
     </div>
   )
@@ -56,7 +56,7 @@ function GalleryPhoto({ image, number, onSaved, onDelete }: { image: GalleryImag
   }
 
   return (
-    <li className="space-y-3 rounded-lg border border-zinc-200 bg-white p-3">
+    <li className="space-y-3 rounded-lg border border-border bg-card p-3">
       <img src={image.image_url ?? undefined} alt={caption} className="aspect-square w-full rounded-md object-cover" />
       <form onSubmit={handleSave} className="space-y-2">
         <AltField id={`gallery-${image.id}`} value={caption} onChange={setCaption} limit={R.limits['gallery[].alt']} placeholder={RESTAURANT_EXAMPLES.galleryAlt} missing={!caption.trim()} />
@@ -173,8 +173,8 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   return (
     <div className="max-w-2xl space-y-8">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Imágenes</h1>
-        <p className="mt-1 text-sm text-zinc-500">{professional ? 'Tu foto profesional.' : onlyMain ? 'Imagen principal de tu web.' : restaurant ? 'Imagen principal, foto de Nosotros y galería.' : 'Logo, imagen principal y galería de fotos.'}</p>
+        <h1 className="text-xl font-semibold text-foreground">Imágenes</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{professional ? 'Tu foto profesional.' : onlyMain ? 'Imagen principal de tu web.' : restaurant ? 'Imagen principal, foto de Nosotros y galería.' : 'Logo, imagen principal y galería de fotos.'}</p>
       </div>
 
       {/* En restaurante las fotos y descripciones de la galería también cambian los avisos. */}
@@ -200,7 +200,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
               <div className="space-y-2 pt-2">
                 <Label htmlFor="hero_alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
                 <LimitedField id="hero_alt" value={heroAlt} onChange={setHeroAlt} limit={CONTRACTS.profesional.limits['hero.photo.alt']} placeholder="Ej: Retrato de Ana Pérez en su consultorio" />
-                <p className="text-xs text-zinc-500">Describe la foto para quien no puede verla.</p>
+                <p className="text-xs text-muted-foreground">Describe la foto para quien no puede verla.</p>
               </div>
             )}
             {restaurant && (
@@ -229,8 +229,8 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-medium text-zinc-900">Galería de fotos</h2>
-            <p className="text-sm text-zinc-500">Podés subir varias imágenes a la vez.{restaurant && ` Hasta ${maxPhotos}, cada una con su descripción.`}</p>
+            <h2 className="font-medium text-foreground">Galería de fotos</h2>
+            <p className="text-sm text-muted-foreground">Podés subir varias imágenes a la vez.{restaurant && ` Hasta ${maxPhotos}, cada una con su descripción.`}</p>
             {!restaurant && <NotPublishedNotice />}
           </div>
           <Button size="sm" variant="outline" className="gap-1.5" disabled={uploading} onClick={() => galleryInputRef.current?.click()}>
@@ -252,7 +252,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         )}
 
         {gallery.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-zinc-200 py-10 text-center text-sm text-zinc-400">
+          <p className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
             La galería está vacía. Subí las primeras fotos.
           </p>
         ) : restaurant ? (
@@ -264,11 +264,11 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {gallery.map((img) => (
-              <div key={img.id} className="group relative aspect-square overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+              <div key={img.id} className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
                 <img src={img.image_url ?? undefined} alt={img.caption ?? ''} className="h-full w-full object-cover" />
                 <button
                   onClick={() => setConfirmId(img.id)}
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-card text-foreground opacity-0 transition-opacity group-hover:opacity-100"
                   aria-label="Eliminar"
                 >
                   <X size={12} />
@@ -284,7 +284,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar imagen?</DialogTitle></DialogHeader>
-          <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
+          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>

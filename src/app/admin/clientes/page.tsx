@@ -277,7 +277,7 @@ export default function ClientesPage() {
       </div>
 
       {manualNote && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-surface p-3 text-sm text-warning">
           <p className="min-w-0 break-words">
             Quedan por borrar a mano:
             {manualNote.repo && ` repositorio ${manualNote.repo}`}
@@ -348,7 +348,7 @@ export default function ClientesPage() {
               </NativeSelect>
             </div>
             {confirmMessage && (
-              <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+              <p role="alert" className="rounded-md border border-warning/40 bg-warning-surface p-3 text-sm text-warning">
                 {confirmMessage}
               </p>
             )}

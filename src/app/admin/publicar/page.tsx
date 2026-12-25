@@ -20,19 +20,19 @@ const PATHS: Record<Section, string> = {
 const POLL_MS = 5000
 
 function StatusLine({ status }: { status: PublishStatus | null }) {
-  if (!status) return <p className="text-sm text-zinc-500">Consultando el estado…</p>
+  if (!status) return <p className="text-sm text-muted-foreground">Consultando el estado…</p>
   const when = status.publishedAt ? formatPublishedAt(status.publishedAt) : null
   switch (status.status) {
     case 'publishing':
-      return <p className="flex items-center gap-2 text-sm text-zinc-700"><Loader2 size={15} className="animate-spin" />Hay una publicación en curso (puede ser de otra persona de tu sitio).</p>
+      return <p className="flex items-center gap-2 text-sm text-foreground"><Loader2 size={15} className="animate-spin" />Hay una publicación en curso (puede ser de otra persona de tu sitio).</p>
     case 'saved':
-      return <p className="flex items-center gap-2 text-sm text-zinc-700"><Loader2 size={15} className="animate-spin" />Datos guardados. Esperando a que tu web termine de construirse…</p>
+      return <p className="flex items-center gap-2 text-sm text-foreground"><Loader2 size={15} className="animate-spin" />Datos guardados. Esperando a que tu web termine de construirse…</p>
     case 'published':
-      return <p className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 size={15} />Tu web está publicada{when ? ` (versión del ${when})` : ''}.</p>
+      return <p className="flex items-center gap-2 text-sm text-success"><CheckCircle2 size={15} />Tu web está publicada{when ? ` (versión del ${when})` : ''}.</p>
     case 'deploy_failed':
       return <p className="flex items-center gap-2 text-sm text-destructive"><AlertCircle size={15} />{status.message}</p>
     default:
-      return <p className="text-sm text-zinc-500">Todavía no hay una publicación en curso.</p>
+      return <p className="text-sm text-muted-foreground">Todavía no hay una publicación en curso.</p>
   }
 }
 
@@ -115,8 +115,8 @@ export default function PublicarPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Publicar</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <h1 className="text-xl font-semibold text-foreground">Publicar</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Guardar los cambios en cada sección no actualiza tu web: para que se vean, publicalos desde acá.
           Se publica siempre lo último que guardaste, no lo que esté a medio escribir en pantalla.
         </p>

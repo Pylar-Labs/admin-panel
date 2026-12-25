@@ -63,8 +63,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Página propia</h1>
-        <p className="mt-1 text-sm text-zinc-500">Una página más en tu web, con lo que quieras contar. Su título aparece en el menú de arriba.</p>
+        <h1 className="text-xl font-semibold text-foreground">Página propia</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Una página más en tu web, con lo que quieras contar. Su título aparece en el menú de arriba.</p>
       </div>
 
       <SectionIssues section="pagina" refreshKey={saved} />
@@ -76,7 +76,7 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
             <div className="space-y-2">
               <Label htmlFor="page-slug">Dirección de la página</Label>
               <LimitedField id="page-slug" value={slug} onChange={setSlug} limit={R.limits['page.slug']} placeholder={RESTAURANT_EXAMPLES.pageSlug} />
-              <p className="text-xs text-zinc-500">Es el final de la dirección, como tuweb.com/eventos. Usá minúsculas, números y guiones, sin espacios ni acentos. No puede ser «menu», «404» ni «index».</p>
+              <p className="text-xs text-muted-foreground">Es el final de la dirección, como tuweb.com/eventos. Usá minúsculas, números y guiones, sin espacios ni acentos. No puede ser «menu», «404» ni «index».</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="page-title">Título</Label>
@@ -121,7 +121,7 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
           <Button type="button" variant="outline" disabled={blocks.length >= MAX_BLOCKS} onClick={() => setBlocks((all) => [...all, withKey(EMPTY_BLOCK)])}>
             <Plus size={14} /><span className="ml-1">Agregar bloque</span>
           </Button>
-          <p className="text-xs text-zinc-500">De 1 a {MAX_BLOCKS} bloques.</p>
+          <p className="text-xs text-muted-foreground">De 1 a {MAX_BLOCKS} bloques.</p>
         </div>
 
         <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} />

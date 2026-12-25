@@ -104,8 +104,8 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Testimonios</h1>
-          <p className="mt-1 text-sm text-zinc-500">Lo que dicen tus clientes.</p>
+          <h1 className="text-xl font-semibold text-foreground">Testimonios</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Lo que dicen tus clientes.</p>
         </div>
         <Button onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
@@ -119,7 +119,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
+        <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           Todavía no hay testimonios. ¡Agregá el primero!
         </p>
       ) : (
@@ -129,21 +129,21 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
               <CardContent className="flex items-start justify-between gap-4 py-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="font-medium text-sm text-zinc-900 truncate">{item.author_name}</p>
+                    <p className="font-medium text-sm text-foreground truncate">{item.author_name}</p>
                     <div className="flex">
                       {Array.from({ length: item.rating ?? 5 }).map((_, i) => (
-                        <Star key={i} size={12} className="fill-amber-400 text-amber-400" />
+                        <Star key={i} size={12} className="fill-warning text-warning" />
                       ))}
                     </div>
                   </div>
-                  <p className="mt-1 text-sm text-zinc-500 line-clamp-2">{item.text}</p>
+                  <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{item.text}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                  <button onClick={() => openEdit(item)} className="text-zinc-400 hover:text-zinc-700">
+                  <button onClick={() => openEdit(item)} className="text-muted-foreground hover:text-foreground">
                     <Pencil size={15} />
                   </button>
-                  <button onClick={() => setConfirmId(item.id)} className="text-zinc-400 hover:text-red-600">
+                  <button onClick={() => setConfirmId(item.id)} className="text-muted-foreground hover:text-destructive">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -194,7 +194,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
           <DialogHeader>
             <DialogTitle>¿Eliminar testimonio?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
+          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>

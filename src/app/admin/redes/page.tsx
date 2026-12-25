@@ -75,8 +75,8 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
   return (
     <div className="max-w-xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Redes sociales</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <h1 className="text-xl font-semibold text-foreground">Redes sociales</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Estos datos aparecen en el pie de tu sitio web.
         </p>
       </div>

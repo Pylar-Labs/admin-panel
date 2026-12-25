@@ -39,7 +39,7 @@ export function LimitedField({ value, onChange, limit, multiline, id, placeholde
       ) : (
         <Input {...common} list={list} onChange={(e) => onChange(e.target.value)} />
       )}
-      <p id={note} className={cn('text-xs', invalid ? 'text-destructive' : 'text-zinc-500')}>
+      <p id={note} className={cn('text-xs', invalid ? 'text-destructive' : 'text-muted-foreground')}>
         {count} / {max} caracteres{limit.singleLine && ' · una sola línea'}
         {over && ' — te pasaste del límite: se guarda igual, pero hay que acortarlo para publicar.'}
         {hasLineBreak && ' — este campo es de una sola línea: quitá los saltos de línea para publicar.'}
