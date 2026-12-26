@@ -1,7 +1,7 @@
 import { createClient } from './client'
 import { unwrapRead, writeError } from '../site-load'
 import { markSaved, setPublication } from '../publication-store'
-import { saveErrorMessage } from '../utils'
+import { writeFailureText } from '../utils'
 import type {
   SiteConfig,
   GalleryImage,
@@ -11,15 +11,15 @@ import type {
 } from '@/types/database'
 
 // Resultado de una escritura: si salió bien, el estado de publicación hay que volver a consultarlo.
-function written(error: { message?: string } | null): { error: string | null } {
+function written(error: { message?: string } | null, removing = false): { error: string | null } {
   const message = writeError(error)
-  if (message) return failed(message)
+  if (message) return failed(message, removing)
   markSaved()
   return { error: null }
 }
 // La barra muestra el fallo: el aviso emergente solo no alcanza.
-function failed(message: string) {
-  setPublication({ saveError: `${saveErrorMessage(message)} Lo que escribiste no se perdió.` })
+function failed(message: string, removing = false) {
+  setPublication({ saveError: writeFailureText(message, removing) })
   return { error: message }
 }
 
@@ -88,7 +88,7 @@ export async function updateGalleryImage(
 export async function deleteGalleryImage(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('gallery').delete().eq('id', id)
-  return written(error)
+  return written(error, true)
 }
 
 // ── services ──────────────────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ export async function upsertService(
 export async function deleteService(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('services').delete().eq('id', id)
-  return written(error)
+  return written(error, true)
 }
 
 // ── products ──────────────────────────────────────────────────────────────────
@@ -146,7 +146,7 @@ export async function upsertProduct(
 export async function deleteProduct(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('products').delete().eq('id', id)
-  return written(error)
+  return written(error, true)
 }
 
 // ── testimonials ──────────────────────────────────────────────────────────────
@@ -175,5 +175,5 @@ export async function upsertTestimonial(
 export async function deleteTestimonial(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('testimonials').delete().eq('id', id)
-  return written(error)
+  return written(error, true)
 }

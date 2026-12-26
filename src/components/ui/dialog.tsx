@@ -4,6 +4,8 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+import { DialogSaveError } from '@/components/admin/DialogSaveError'
+import { setPublication } from '@/lib/publication-store'
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
@@ -114,11 +116,14 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:flex-wrap sm:justify-end",
         className
       )}
+      // Volver a intentar (también con Enter, que pulsa el botón de envío) limpia el aviso.
+      onClickCapture={() => setPublication({ saveError: null })}
       {...props}
     >
+      <DialogSaveError />
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>

@@ -23,7 +23,7 @@ export function SaveButton({
       {isPending ? (
         <>
           <Loader2 size={15} className="animate-spin" />
-          <span className="ml-2">Guardando...</span>
+          <span className="ml-2">Guardando…</span>
         </>
       ) : saved ? (
         <>

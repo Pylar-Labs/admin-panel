@@ -117,7 +117,7 @@ function ButtonFields({
         {invalidAnchor && <p id={`${id}-href-error`} className="text-xs text-destructive">Este destino no existe en tu web. Elegí otro para poder publicar.</p>}
         {mode === URL_MODE && (
           <>
-            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} aria-invalid={!/^https?:\/\//i.test(href) || undefined} aria-describedby={/^https?:\/\//i.test(href) ? undefined : `${id}-url-error`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://..." />
+            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} aria-invalid={!/^https?:\/\//i.test(href) || undefined} aria-describedby={/^https?:\/\//i.test(href) ? undefined : `${id}-url-error`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://…" />
             {!/^https?:\/\//i.test(href) && (
               <p id={`${id}-url-error`} className="text-xs text-destructive">Tiene que empezar con http:// o https:// para poder publicarse.</p>
             )}
@@ -281,7 +281,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cv_url">Enlace al CV (opcional)</Label>
-                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://..." invalid={needsFullUrl(pf.cv_url)} describedBy={needsFullUrl(pf.cv_url) ? 'cv_url-error' : undefined} />
+                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://…" invalid={needsFullUrl(pf.cv_url)} describedBy={needsFullUrl(pf.cv_url) ? 'cv_url-error' : undefined} />
                   {needsFullUrl(pf.cv_url) && <p id="cv_url-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
                 </div>
               </>

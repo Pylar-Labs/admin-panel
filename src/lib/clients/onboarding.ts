@@ -84,7 +84,7 @@ export async function onboardClient(admin: SupabaseClient, input: OnboardInput, 
   if (!v.ok) return { status: 'invalid', message: v.message }
   const { email, businessName } = v
   const template: OfferedTemplate | null = parseTemplate(input.template)
-  if (!template) return { status: 'invalid', message: 'El template elegido no es válido.' }
+  if (!template) return { status: 'invalid', message: 'El tipo de web elegido no es válido.' }
   const plan = parsePlan(template, input.plan)
   if (plan === null) return { status: 'invalid', message: 'El plan elegido no es válido.' }
 

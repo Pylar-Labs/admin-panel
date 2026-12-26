@@ -123,7 +123,7 @@ async function build(deps: WebDeps, siteId: string, site: Site, left: Left): Pro
 
   try {
     const template = parseTemplate(site.template)
-    if (!template) return stop('El template de este cliente no es válido.')
+    if (!template) return stop('El tipo de web de este cliente no es válido.')
     await deps.ensureRow(siteId)
     let row = await readRow()
     if (row.deploy_hook && !row.vercel_project_id) return stop(INCOMPLETE)

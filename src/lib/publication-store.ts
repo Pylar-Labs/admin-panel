@@ -5,10 +5,10 @@ import type { IssuesState } from './save-bar.ts'
 
 // `publication` null = sin respuesta todavía. `version` sube con cada cambio guardado y hace volver a consultar.
 export type PublicationSnapshot = {
-  isAdmin: boolean; publication: Publication | null; issues: LocatedError[]; issuesState: IssuesState; saveError: string | null; version: number
+  isAdmin: boolean; publication: Publication | null; issues: LocatedError[]; issuesState: IssuesState; saveError: string | null; dialogs: number; version: number
 }
 
-export const EMPTY_PUBLICATION: PublicationSnapshot = { isAdmin: false, publication: null, issues: [], issuesState: 'loading', saveError: null, version: 0 }
+export const EMPTY_PUBLICATION: PublicationSnapshot = { isAdmin: false, publication: null, issues: [], issuesState: 'loading', saveError: null, dialogs: 0, version: 0 }
 let snapshot = EMPTY_PUBLICATION
 const listeners = new Set<() => void>()
 

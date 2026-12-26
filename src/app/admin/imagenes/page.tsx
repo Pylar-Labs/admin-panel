@@ -66,7 +66,7 @@ function GalleryPhoto({ image, number, onSaved, onDelete }: { image: GalleryImag
         <AltField id={`gallery-${image.id}`} value={caption} onChange={setCaption} limit={R.limits['gallery[].alt']} placeholder={RESTAURANT_EXAMPLES.galleryAlt} missing={!caption.trim()} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button type="submit" size="sm" variant="outline" disabled={isPending} aria-label={`Guardar descripción de la foto ${number}`}>
-            {isPending ? 'Guardando...' : 'Guardar descripción'}
+            {isPending ? 'Guardando…' : 'Guardar descripción'}
           </Button>
           <Button type="button" size="sm" variant="destructive" onClick={onDelete} aria-label={`Quitar foto ${number}`}>Quitar</Button>
         </div>
@@ -173,7 +173,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
     const url = gallery.find((g) => g.id === id)?.image_url
     startTransition(async () => {
       const error = await saveThenRemove(() => deleteGalleryImage(id), published ? [] : [url], siteId, removeFile)
-      if (error) { toast.error('Error al eliminar.'); return }
+      if (error) return
       toast.success('Imagen eliminada')
       markDeleted()
       setConfirmId(null)
@@ -213,7 +213,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         )}
 
         <Card>
-          <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : restaurant ? 'Imagen principal' : 'Imagen principal (hero)'}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : 'Imagen principal'}</CardTitle></CardHeader>
           <CardContent id="img-hero" tabIndex={-1} className="space-y-2">
             {!onlyMain && !restaurant && <NotPublishedNotice />}
             <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label={professional ? 'Subir foto' : 'Subir imagen principal'} onBusy={setUploads} />
@@ -254,7 +254,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           </div>
           <Button ref={addRef} size="sm" variant="outline" className="gap-1.5" disabled={uploading} onClick={() => galleryInputRef.current?.click()}>
             <Upload size={14} />
-            {uploading ? 'Subiendo...' : 'Subir fotos'}
+            {uploading ? 'Subiendo…' : 'Subir fotos'}
           </Button>
           <input
             ref={galleryInputRef}

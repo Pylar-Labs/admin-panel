@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card'
 
 type Status = 'checking' | 'ready' | 'invalid'
 
@@ -66,7 +66,7 @@ export default function AceptarInvitacionPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Bienvenido a tu panel</CardTitle>
+          <h1 className="font-heading text-base leading-snug font-medium">Bienvenido a tu panel</h1>
           <CardDescription>Creá tu contraseña para entrar y editar los datos de tu web.</CardDescription>
         </CardHeader>
         <CardContent>

@@ -325,7 +325,7 @@ export default function ClientesPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="client-template">Template del sitio</Label>
+              <Label htmlFor="client-template">Tipo de web</Label>
               <NativeSelect
                 id="client-template"
                 value={template}
@@ -573,7 +573,7 @@ export default function ClientesPage() {
                       {/* Sin proyecto, el nombre puede estar solo reservado: no se afirma que el repositorio exista. */}
                       {target.repo && <>Repositorio{!target.projectId && ' (si llegó a crearse)'}: {target.repo}</>}
                       {target.repo && target.projectId && ' · '}
-                      {target.projectId && <>Proyecto de despliegue (id): {target.projectId}</>}. Tendrás que borrarlos a mano.
+                      {target.projectId && <>Proyecto de despliegue (id): {target.projectId}</>}. Vas a tener que borrarlos a mano.
                     </p>
                   )}
                 </DialogDescription>

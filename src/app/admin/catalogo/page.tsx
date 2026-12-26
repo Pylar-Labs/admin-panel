@@ -137,7 +137,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         ...(editing ? {} : { slug: makeSlug(form.name, items.flatMap((i) => (i.slug ? [i.slug] : []))) }),
       }
       const { error } = await upsertProduct(siteId, payload)
-      if (error) { toast.error(saveErrorMessage(error)); return }
+      if (error) return
       toast.success(editing ? `${Noun} actualizado` : `${Noun} agregado`)
       setDialogOpen(false)
       setSaved(true)
@@ -165,7 +165,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   function handleDelete(id: string) {
     startTransition(async () => {
       const { error } = await deleteProduct(id)
-      if (error) { toast.error('Error al eliminar.'); return }
+      if (error) return
       toast.success(`${Noun} eliminado`)
       markDeleted()
       setConfirmId(null)
@@ -293,7 +293,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               )}
               <div className="flex-1 min-w-0">
                 <div className={`flex items-start justify-between gap-1${restaurant ? ' flex-wrap' : ''}`}>
-                  <p className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-foreground`}>{item.name}</p>
+                  <h2 className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-foreground`}>{item.name}</h2>
                   {restaurant && item.featured && <Badge variant="outline" className="shrink-0 text-xs">Destacado</Badge>}
                   {item.category && <Badge variant="secondary" className="shrink-0 text-xs">{item.category}</Badge>}
                 </div>
@@ -349,7 +349,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-desc">Descripción</Label>
-              <LimitedField id="prod-desc" multiline={!restaurant} rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={limits.description} placeholder={restaurant ? RESTAURANT_EXAMPLES.dishDescription : 'Descripción breve...'} />
+              <LimitedField id="prod-desc" multiline={!restaurant} rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={limits.description} placeholder={restaurant ? RESTAURANT_EXAMPLES.dishDescription : 'Descripción breve…'} />
             </div>
             <div className={restaurant ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'grid grid-cols-2 gap-4'}>
               <div className="space-y-2">
@@ -379,7 +379,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             {portfolio && (
               <div className="space-y-2">
                 <Label htmlFor="prod-link">Enlace del proyecto (opcional)</Label>
-                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://..." invalid={needsFullUrl(form.link)} describedBy={needsFullUrl(form.link) ? 'prod-link-error' : undefined} />
+                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://…" invalid={needsFullUrl(form.link)} describedBy={needsFullUrl(form.link) ? 'prod-link-error' : undefined} />
                 {needsFullUrl(form.link) && <p id="prod-link-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
               </div>
             )}

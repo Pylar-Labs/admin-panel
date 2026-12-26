@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { barState, isDirty, anchorFor, cardOf, pendingDetail, dialogFieldFor } from '../../src/lib/save-bar.ts'
 import { writeError } from '../../src/lib/site-load.ts'
+import { writeFailureText } from '../../src/lib/utils.ts'
 import { FIELDS_BY_TEMPLATE } from '../../src/lib/publish/locate-errors.ts'
 
 test('S12: «sin guardar» tiene prioridad y sin estado de publicación no se afirma nada', () => {
@@ -60,4 +61,10 @@ test('S14: «Completar» sobre un elemento llega al campo de su diálogo', () =>
       if (items.test(path)) assert.ok(dialogFieldFor(field), `${template} ${path}`)
     }
   }
+})
+
+test('S12: un borrado fallido no dice «no se pudo guardar»', () => {
+  assert.match(writeFailureText('x', true), /No se pudo eliminar/)
+  assert.doesNotMatch(writeFailureText('x', true), /guardar/)
+  assert.match(writeFailureText('x', false), /No se pudo guardar/)
 })

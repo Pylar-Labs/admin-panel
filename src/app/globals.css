@@ -133,3 +133,17 @@
     @apply font-sans;
   }
 }
+
+/* Movimiento reducido: sin escala ni pulsos de carga, y el giro de espera va más lento. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+  }
+  .animate-pulse {
+    animation: none !important;
+  }
+  .animate-spin {
+    animation-duration: 3s !important;
+  }
+}

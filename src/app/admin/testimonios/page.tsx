@@ -76,7 +76,7 @@ function TestimoniosEditor({ siteId, template }: { siteId: string; template: str
       const values = { ...form, role: form.role.trim() ? form.role : null }
       const payload = editing ? { id: editing.id, ...values } : values
       const { error } = await upsertTestimonial(siteId, payload)
-      if (error) { toast.error(saveErrorMessage(error)); return }
+      if (error) return
       toast.success(editing ? 'Testimonio actualizado' : 'Testimonio agregado')
       setDialogOpen(false)
       setSaved(true)
@@ -88,7 +88,7 @@ function TestimoniosEditor({ siteId, template }: { siteId: string; template: str
   function handleDelete(id: string) {
     startTransition(async () => {
       const { error } = await deleteTestimonial(id)
-      if (error) { toast.error('Error al eliminar.'); return }
+      if (error) return
       toast.success('Testimonio eliminado')
       markDeleted()
       setConfirmId(null)
@@ -134,7 +134,7 @@ function TestimoniosEditor({ siteId, template }: { siteId: string; template: str
               <CardContent className="space-y-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="font-medium text-sm text-foreground truncate">{item.author_name}</p>
+                    <h2 className="font-medium text-sm text-foreground truncate">{item.author_name}</h2>
                     <div className="flex">
                       {Array.from({ length: item.rating ?? 5 }).map((_, i) => (
                         <Star key={i} size={12} className="fill-warning text-warning" />

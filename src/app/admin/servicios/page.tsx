@@ -21,7 +21,7 @@ import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFoo
 import { SaveButton } from '@/components/admin/SaveButton'
 import { SaveBar } from '@/components/admin/SaveBar'
 import { LimitedField } from '@/components/admin/LimitedField'
-import { NativeSelect } from '@/components/admin/NativeSelect'
+import { IconPicker } from '@/components/admin/IconPicker'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { contractFor } from '@/lib/contract/for-template'
 import { isOverMaxItems } from '@/lib/contract/limits'
@@ -87,7 +87,7 @@ function ServiciosEditor({ siteId, template }: { siteId: string; template: SiteT
         icon: form.icon || null, // un valor fuera de la lista se conserva tal cual hasta que el cliente elija otro
       }
       const { error } = await upsertService(siteId, payload)
-      if (error) { toast.error(saveErrorMessage(error)); return }
+      if (error) return
       toast.success(editing ? 'Servicio actualizado' : 'Servicio agregado')
       setDialogOpen(false)
       setSaved(true)
@@ -99,7 +99,7 @@ function ServiciosEditor({ siteId, template }: { siteId: string; template: SiteT
   function handleDelete(id: string) {
     startTransition(async () => {
       const { error } = await deleteService(id)
-      if (error) { toast.error('Error al eliminar.'); return }
+      if (error) return
       toast.success('Servicio eliminado')
       markDeleted()
       setConfirmId(null)
@@ -144,7 +144,7 @@ function ServiciosEditor({ siteId, template }: { siteId: string; template: SiteT
             <Card key={item.id}>
               <CardContent className="space-y-3">
                 <div className="min-w-0">
-                  <p className="font-medium text-sm text-foreground truncate">{item.title}</p>
+                  <h2 className="font-medium text-sm text-foreground truncate">{item.title}</h2>
                   {item.description && (
                     <p className="mt-0.5 text-sm text-muted-foreground line-clamp-1">{item.description}</p>
                   )}
@@ -184,18 +184,9 @@ function ServiciosEditor({ siteId, template }: { siteId: string; template: SiteT
             </div>
             <div className="space-y-2">
               <Label htmlFor="desc">Descripción</Label>
-              <LimitedField id="desc" multiline rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={L['services[].description']} placeholder="Breve descripción del servicio..." />
+              <LimitedField id="desc" multiline rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={L['services[].description']} placeholder="Breve descripción del servicio…" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="svc-icon">Ícono</Label>
-              <NativeSelect id="svc-icon" value={form.icon} onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))}>
-                <option value="">Pendiente de elegir…</option>
-                {form.icon && !(CONTRACT.icons as readonly string[]).includes(form.icon) && (
-                  <option value={form.icon}>{form.icon} (no está en la lista: elegí otro)</option>
-                )}
-                {CONTRACT.icons.map((name) => <option key={name} value={name}>{name}</option>)}
-              </NativeSelect>
-            </div>
+            <IconPicker id="svc-icon" value={form.icon} icons={CONTRACT.icons} onChange={(icon) => setForm((f) => ({ ...f, icon }))} />
             <div className="space-y-2">
               <Label htmlFor="svc-order">Orden</Label>
               <Input id="svc-order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} className="w-24" />

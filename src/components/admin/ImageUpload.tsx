@@ -101,7 +101,7 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
         {uploading && (
           <div className="flex flex-col items-center gap-2 text-muted-foreground">
             <Loader2 size={24} className="animate-spin" />
-            <span className="text-xs">Subiendo...</span>
+            <span className="text-xs">Subiendo…</span>
           </div>
         )}
 

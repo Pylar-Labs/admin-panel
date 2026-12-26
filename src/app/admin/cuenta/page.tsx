@@ -61,10 +61,10 @@ export default function CuentaPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Correo electrónico</CardTitle>
+          <CardTitle className="text-base">Email</CardTitle>
         </CardHeader>
         <CardContent>
-          <Input value={email} disabled aria-label="Correo electrónico" aria-describedby="email-help" className="text-muted-foreground" />
+          <Input value={email} disabled aria-label="Email" aria-describedby="email-help" className="text-muted-foreground" />
           <p id="email-help" className="mt-2 text-xs text-muted-foreground">El email no se puede cambiar desde aquí.</p>
         </CardContent>
       </Card>

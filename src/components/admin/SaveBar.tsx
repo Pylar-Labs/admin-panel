@@ -22,7 +22,7 @@ const noSubscription = () => () => {}
 // Barra al pie del marco (se dibuja en `#save-bar`, fuera del área con scroll).
 export function SaveBar({ dirty = false, formId, onDiscard, saving = false, busy = false }: Props) {
   const slot = useSyncExternalStore(noSubscription, () => document.getElementById('save-bar'), () => null)
-  const { isAdmin, publication, issues, issuesState, saveError } = usePublication()
+  const { isAdmin, publication, issues, issuesState, saveError, dialogs } = usePublication()
   const goToField = useGoToField()
   const box = useRef<HTMLDivElement>(null)
   // Un fallo de una pantalla no se arrastra a otra.
@@ -30,6 +30,7 @@ export function SaveBar({ dirty = false, formId, onDiscard, saving = false, busy
   if (!slot) return null
 
   const state = barState({ dirty, isAdmin, publication })
+  const alert = dialogs ? null : saveError // con un diálogo abierto, el aviso va dentro de él
   // El botón pulsado desaparece o se deshabilita: el foco queda en la barra.
   const keepFocus = () => box.current?.focus()
   const first = issues.flatMap((issue) => issue.locations.map((location) => ({ location, path: issue.path })))[0]
@@ -43,12 +44,12 @@ export function SaveBar({ dirty = false, formId, onDiscard, saving = false, busy
   }
 
   return createPortal(
-    <div ref={box} tabIndex={-1} role="region" aria-label="Guardar y publicar" className={state || saveError ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-card px-4 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8' : ''}>
+    <div ref={box} tabIndex={-1} role="region" aria-label="Guardar y publicar" className={state || alert ? 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-card px-4 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8' : ''}>
       <div role="status" className="min-w-0 flex-1 basis-52 text-sm font-medium text-foreground">
         {state && <p>{text[state]}</p>}
         {detail?.text && <p className="text-xs font-normal text-muted-foreground">{detail.text}</p>}
       </div>
-      {saveError && <p role="alert" className="order-first w-full text-sm font-medium text-destructive">{saveError}</p>}
+      {alert && <p role="alert" className="order-first w-full text-sm font-medium text-destructive">{alert}</p>}
       {state === 'unsaved' && (
         <div className="flex flex-1 gap-2 sm:flex-none">
           <Button type="button" variant="ghost" disabled={saving || busy} onClick={() => { keepFocus(); setPublication({ saveError: null }); onDiscard?.() }}>Descartar</Button>
