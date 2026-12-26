@@ -7,6 +7,7 @@ import { sectionsFor } from '@/lib/sections'
 import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { LoadStatus } from '@/components/admin/LoadStatus'
 import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
+import { dialogFocus } from '@/hooks/useGoToField'
 import { afterRead, type LoadState } from '@/lib/site-load'
 import { getTestimonials, upsertTestimonial, deleteTestimonial } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
@@ -18,6 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { CONTRACT } from '@/lib/contract/contract.generated'
@@ -110,12 +112,12 @@ function TestimoniosEditor({ siteId, template }: { siteId: string; template: str
           <h1 className="text-xl font-semibold text-foreground">Testimonios</h1>
           <p className="mt-1 text-sm text-muted-foreground">Lo que dicen tus clientes.</p>
         </div>
-        <Button ref={addRef} onClick={openNew} size="sm" className="gap-1.5">
+        <Button ref={addRef} id="add-testimonios" onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
         </Button>
       </div>
 
-      <SectionIssues section="testimonios" refreshKey={saved} />
+      <SectionIssues section="testimonios" />
 
       {isOverMaxItems(items.length, CONTRACT.maxItems.testimonials) && (
         <p className="text-sm text-destructive">Máximo {CONTRACT.maxItems.testimonials} testimonios: se guardan igual, pero hay que dejar {CONTRACT.maxItems.testimonials} para publicar.</p>
@@ -147,7 +149,7 @@ function TestimoniosEditor({ siteId, template }: { siteId: string; template: str
                     En la web
                   </label>
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.author_name || 'testimonio'}`}>
+                    <Button variant="ghost" size="icon" className="text-muted-foreground" id={`item-${item.id}`} onClick={() => openEdit(item)} aria-label={`Editar ${item.author_name || 'testimonio'}`}>
                       <Pencil />
                     </Button>
                     <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.author_name || 'testimonio'}`}>
@@ -161,8 +163,10 @@ function TestimoniosEditor({ siteId, template }: { siteId: string; template: str
         </div>
       )}
 
+      <SaveBar />
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" initialFocus={dialogFocus}>
           <DialogHeader>
             <DialogTitle>{editing ? 'Editar testimonio' : 'Nuevo testimonio'}</DialogTitle>
           </DialogHeader>

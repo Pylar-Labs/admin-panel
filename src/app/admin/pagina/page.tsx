@@ -13,7 +13,8 @@ import { EMPTY_BLOCK, pageColumn, pageForm, type BlockForm } from '@/lib/restaur
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { isDirty } from '@/lib/save-bar'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { Button } from '@/components/ui/button'
@@ -34,7 +35,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
   const [slug, setSlug] = useState(initial.slug)
   const [title, setTitle] = useState(initial.title)
   const [blocks, setBlocks] = useState<Block[]>(() => initial.blocks.map(withKey))
-  const [saved, setSaved] = useState(false)
+  const draft = { slug, title, blocks }
+  const [baseline, setBaseline] = useState(draft) // lo último guardado
   const [uploads, setUploads] = useState(0)
   const [isPending, startTransition] = useTransition()
 
@@ -54,9 +56,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
     startTransition(async () => {
       const { error } = await upsertSiteConfig(siteId, { extra_page: pageColumn({ slug, title, blocks }) })
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSaved(true)
+      setBaseline(draft)
       toast.success('Página guardada')
-      setTimeout(() => setSaved(false), 2500)
     })
   }
 
@@ -67,9 +68,9 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
         <p className="mt-1 text-sm text-muted-foreground">Una página más en tu web, con lo que quieras contar. Su título aparece en el menú de arriba.</p>
       </div>
 
-      <SectionIssues section="pagina" refreshKey={saved} />
+      <SectionIssues section="pagina" />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form id="pagina-form" onSubmit={handleSubmit} className="space-y-6">
         <Card>
           <CardHeader><CardTitle className="text-base">Datos de la página</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -86,7 +87,7 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
         </Card>
 
         {blocks.map((block, i) => (
-          <Card key={block.key}>
+          <Card key={block.key} id={`block-${i}`} tabIndex={-1}>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Bloque {i + 1}</CardTitle>
               <div className="flex gap-1">
@@ -123,9 +124,15 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
           </Button>
           <p className="text-xs text-muted-foreground">De 1 a {MAX_BLOCKS} bloques.</p>
         </div>
-
-        <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} />
       </form>
+
+      <SaveBar
+        dirty={isDirty(draft, baseline)}
+        formId="pagina-form"
+        saving={isPending}
+        busy={uploads > 0}
+        onDiscard={() => { setSlug(baseline.slug); setTitle(baseline.title); setBlocks(baseline.blocks) }}
+      />
     </div>
   )
 }

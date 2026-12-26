@@ -64,6 +64,7 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (file) uploadFile(file)
   }
 

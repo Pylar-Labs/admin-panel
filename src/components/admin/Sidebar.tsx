@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { useSiteTemplate } from '@/hooks/useSiteTemplate'
 import { useCatalogShown } from '@/hooks/useCatalogShown'
 import { useUser } from '@/hooks/useUser'
+import { usePublication } from '@/hooks/usePublication'
 import { useSignOut } from '@/hooks/useSignOut'
 import { COMMON_SECTIONS, sectionsFor } from '@/lib/sections'
 import { sectionLabel } from '@/lib/publish/locate-errors'
@@ -45,6 +46,8 @@ type Access = { isAdmin: boolean; hasClient: boolean }
 function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void } & Access) {
   const pathname = usePathname()
   const signOut = useSignOut()
+  const { publication } = usePublication()
+  const unpublished = publication === 'pending' || publication === 'failed'
   const { template, plan } = useSiteTemplate()
   const { siteId } = useUser()
   // Mientras no se sabe, el catálogo no se muestra: así el menú no lo enseña para quitarlo después.
@@ -89,6 +92,11 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
         >
           <Icon size={17} />
           {label}
+          {unpublished && href === '/admin/publicar' && (
+            <span className="ml-auto size-2.5 shrink-0 rounded-full bg-warning">
+              <span className="sr-only">(hay cambios sin publicar)</span>
+            </span>
+          )}
         </Link>
       ))}
 

@@ -16,6 +16,8 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { isDirty } from '@/lib/save-bar'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
@@ -26,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { LoadStatus } from '@/components/admin/LoadStatus'
 import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
+import { dialogFocus } from '@/hooks/useGoToField'
 import { afterRead, type LoadState } from '@/lib/site-load'
 import { planUsage } from '@/lib/plan-usage'
 import { sectionsFor } from '@/lib/sections'
@@ -72,7 +75,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     product_cta_label: config?.product_cta_label ?? '',
     menu_button_mode: buttonMode(config?.menu_button_mode),
   }))
-  const [savedCatalog, setSavedCatalog] = useState(false)
+  const [baseline, setBaseline] = useState(catalog) // ajustes guardados
   const [isPendingCatalog, startCatalogTransition] = useTransition()
 
   // El estado se guarda dentro de un .then, no dentro del efecto.
@@ -154,9 +157,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         product_cta_label: catalog.product_cta_label.trim() ? catalog.product_cta_label : null,
       })
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSavedCatalog(true)
+      setBaseline(catalog)
       toast.success(`${settingsTitle} guardados`)
-      setTimeout(() => setSavedCatalog(false), 2500)
     })
   }
 
@@ -186,7 +188,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
           <h1 className="text-xl font-semibold text-foreground">{sectionLabel('catalogo', template)}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
-        <Button ref={addRef} onClick={openNew} size="sm" className="gap-1.5">
+        <Button ref={addRef} id="add-catalogo" onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
         </Button>
       </div>
@@ -198,10 +200,9 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </p>
       )}
 
-      {/* La clave cambia con cada cambio guardado (también activar, desactivar y borrar): el aviso no queda viejo. */}
-      <SectionIssues section="catalogo" refreshKey={`${saved}|${savedCatalog}|${JSON.stringify(items)}`} />
+      <SectionIssues section="catalogo" />
 
-      <form onSubmit={handleSaveCatalog}>
+      <form id="catalog-form" onSubmit={handleSaveCatalog}>
         <Card>
           <CardHeader><CardTitle className="text-base">{settingsTitle}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -236,7 +237,6 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <Switch id="cat-group" checked={catalog.group_by_category} onCheckedChange={(v) => setCatalog((c) => ({ ...c, group_by_category: v }))} />
               </div>
             )}
-            <SaveButton isPending={isPendingCatalog} saved={savedCatalog} />
           </CardContent>
         </Card>
       </form>
@@ -307,7 +307,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                   En la web
                 </label>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.name || noun}`}><Pencil /></Button>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground" id={`item-${item.id}`} onClick={() => openEdit(item)} aria-label={`Editar ${item.name || noun}`}><Pencil /></Button>
                   <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name || noun}`}><Trash2 /></Button>
                 </div>
               </div>
@@ -316,14 +316,16 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </div>
       )}
 
+      <SaveBar dirty={isDirty(catalog, baseline)} formId="catalog-form" saving={isPendingCatalog} onDiscard={() => setCatalog(baseline)} />
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" initialFocus={dialogFocus}>
           <DialogHeader>
             <DialogTitle>{editing ? `Editar ${noun}` : `Nuevo ${noun}`}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="flex min-h-0 flex-col">
             <DialogBody>
-            <div className="space-y-2">
+            <div id="prod-image" tabIndex={-1} className="space-y-2">
               <Label>Foto del {noun}</Label>
               <ImageUpload
                 bucket="images"
@@ -364,9 +366,9 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             </div>
             {restaurant && (
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-4">
-                  <Label htmlFor="prod-featured">Destacado</Label>
-                  <Switch id="prod-featured" checked={form.featured} onCheckedChange={(v) => setForm((f) => ({ ...f, featured: v }))} />
+                <div id="prod-featured" tabIndex={-1} className="flex items-center justify-between gap-4">
+                  <Label htmlFor="prod-featured-switch">Destacado</Label>
+                  <Switch id="prod-featured-switch" checked={form.featured} onCheckedChange={(v) => setForm((f) => ({ ...f, featured: v }))} />
                 </div>
                 <p className="text-xs text-muted-foreground">Con el plan Negocio+, los destacados aparecen en la página de inicio. Hasta {MAX_FEATURED}.</p>
                 {form.featured && featuredCount(items, editing?.id, true) > MAX_FEATURED && (

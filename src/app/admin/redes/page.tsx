@@ -7,7 +7,8 @@ import { saveErrorMessage } from '@/lib/utils'
 import { examplesFor } from '@/lib/examples'
 import { needsFullUrl } from '@/lib/contract/limits'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
-import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { isDirty } from '@/lib/save-bar'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -50,7 +51,8 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
   const examples = examplesFor(config?.template)
   const [instagram, setInstagram] = useState(config?.instagram ?? '')
   const [facebook, setFacebook] = useState(config?.facebook ?? '')
-  const [saved, setSaved] = useState(false)
+  const draft = { instagram, facebook }
+  const [baseline, setBaseline] = useState(draft) // lo último guardado
   const [isPending, startTransition] = useTransition()
 
   function handleSubmit(e: React.FormEvent) {
@@ -66,9 +68,8 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
       }
       setInstagram(values.instagram)
       setFacebook(values.facebook)
-      setSaved(true)
+      setBaseline(values)
       toast.success('Redes sociales actualizadas')
-      setTimeout(() => setSaved(false), 2500)
     })
   }
 
@@ -81,7 +82,7 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
         </p>
       </div>
 
-      <SectionIssues section="redes" refreshKey={saved} />
+      <SectionIssues section="redes" />
 
       <Card>
         <CardHeader>
@@ -89,7 +90,7 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
           <CardDescription>Pegá la dirección completa de cada perfil (empieza con https://). Si no tenés uno, dejalo vacío.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form id="redes-form" onSubmit={handleSubmit} className="space-y-5">
             <UrlField
               id="instagram"
               label="Instagram (dirección del perfil)"
@@ -106,11 +107,16 @@ function RedesForm({ siteId, config }: { siteId: string; config: SiteConfig | nu
               onChange={setFacebook}
               placeholder={examples.facebook}
             />
-
-            <SaveButton isPending={isPending} saved={saved} />
           </form>
         </CardContent>
       </Card>
+
+      <SaveBar
+        dirty={isDirty(draft, baseline)}
+        formId="redes-form"
+        saving={isPending}
+        onDiscard={() => { setInstagram(baseline.instagram); setFacebook(baseline.facebook) }}
+      />
     </div>
   )
 }

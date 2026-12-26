@@ -1,22 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
-import { getSectionIssues } from '@/app/admin/publicar/actions'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import type { LocatedError, Section } from '@/lib/publish/locate-errors'
+import { Button } from '@/components/ui/button'
+import { usePublication } from '@/hooks/usePublication'
+import { useGoToField } from '@/hooks/useGoToField'
+import { anchorFor } from '@/lib/save-bar'
+import { errorsForSection, type Section } from '@/lib/publish/locate-errors'
 
 // Problemas de lo ya guardado de esta sección respecto del contrato de la web (RF-12). No bloquea nada: guardar siempre
-// funciona; la lista completa de lo que impide publicar está en «Publicar». Si no se puede consultar (p. ej. un admin sin
-// sitio propio), no muestra nada. `refreshKey` vuelve a consultar cuando cambia (p. ej. tras guardar).
-export function SectionIssues({ section, refreshKey }: { section: Section; refreshKey?: unknown }) {
-  const [issues, setIssues] = useState<LocatedError[]>([])
-  const apply = useCallback((r: Awaited<ReturnType<typeof getSectionIssues>>) => setIssues(r.ok ? r.issues : []), [])
-
-  useEffect(() => {
-    // Sin .catch quedaría un error de consola al cerrar sesión (Next reejecuta los efectos de la pantalla anterior).
-    getSectionIssues(section).then(apply).catch(() => {})
-  }, [section, refreshKey, apply])
+// funciona; la lista completa de lo que impide publicar está en «Publicar». Sin consulta (la agencia) no muestra nada.
+export function SectionIssues({ section }: { section: Section }) {
+  const issues = errorsForSection(usePublication().issues, section)
+  const goToField = useGoToField()
 
   if (issues.length === 0) return null
   return (
@@ -24,12 +20,16 @@ export function SectionIssues({ section, refreshKey }: { section: Section; refre
       <AlertCircle />
       <AlertTitle>Con lo que tenés guardado, esta sección todavía no se puede publicar</AlertTitle>
       <AlertDescription>
-        <ul className="mt-1 list-disc space-y-1 pl-4">
+        <ul className="mt-1 space-y-2">
           {issues.map((e, i) => (
             <li key={i}>
               {e.message}
-              <span className="block text-xs opacity-80">
-                {e.locations.filter((l) => l.section === section).map((l) => `${l.field}${l.item ? ` (${l.item})` : ''}`).join(' · ')}
+              <span className="flex flex-wrap gap-2">
+                {e.locations.filter((l) => l.section === section && anchorFor(l, e.path)).map((l, j) => (
+                  <Button key={j} type="button" variant="link" className="px-0" aria-label={`Completar: ${l.field}${l.item ? ` (${l.item})` : ''}`} onClick={() => goToField(l, e.path)}>
+                    Completar{l.item ? ` ${l.item}` : ''}
+                  </Button>
+                ))}
               </span>
             </li>
           ))}

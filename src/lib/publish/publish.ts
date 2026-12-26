@@ -71,11 +71,12 @@ function publishIssues(rows: SiteRows, errors: ContractError[], { data, sources 
   }]
 }
 
-// Problemas de lo guardado respecto del contrato del template y del plan, filtrados por la sección que se abre (RF-12).
-export function sectionIssues(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'byTemplate'>, rows: SiteRows, section: Section): LocatedError[] {
+// Problemas de lo guardado respecto del contrato del template y del plan; con `section`, solo los de esa sección (RF-12).
+export function sectionIssues(deps: Pick<Deps, 'schemaVersion' | 'validate' | 'byTemplate'>, rows: SiteRows, section?: Section): LocatedError[] {
   const contract = resolveContract(deps, rows.config.template)
   const built = buildSiteData(rows)
-  return errorsForSection(publishIssues(rows, contract.validate(built.data).errors, built), section)
+  const issues = publishIssues(rows, contract.validate(built.data).errors, built)
+  return section ? errorsForSection(issues, section) : issues
 }
 
 // ¿La versión ya guardada entra en el plan ACTUAL? Puede haber bajado desde que se publicó.

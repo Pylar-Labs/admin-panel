@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import { upsertSiteConfig } from '@/lib/supabase/queries'
@@ -14,7 +14,10 @@ import { Switch } from '@/components/ui/switch'
 import { isOverMaxItems, isValidWhatsapp, needsFullUrl } from '@/lib/contract/limits'
 import { anchorsFor } from '@/lib/publish/locate-errors'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
-import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { usePublication } from '@/hooks/usePublication'
+import { focusWhenReady } from '@/hooks/useGoToField'
+import { anchorFor, cardOf, isDirty } from '@/lib/save-bar'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
 import { NotPublishedNotice } from '@/components/admin/NotPublishedNotice'
@@ -23,7 +26,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import type { TextLimit } from '@/lib/contract/limits'
 import { hoursForm, statList, textList, titlesForm } from '@/lib/restaurant'
@@ -70,8 +72,9 @@ const nullIfEmpty = (s: string) => (s.trim() ? s : null)
 
 // Texto + destino de un botón del inicio (RF-2). El destino se elige entre secciones o es una URL http(s).
 function ButtonFields({
-  title, label, href, onChange, required, labelLimit, targets, flagInvalidAnchor,
+  id, title, label, href, onChange, required, labelLimit, targets, flagInvalidAnchor,
 }: {
+  id: string
   title: string
   label: string
   href: string
@@ -81,7 +84,6 @@ function ButtonFields({
   targets: [string, string][]
   flagInvalidAnchor: boolean
 }) {
-  const id = useId()
   const isAnchor = targets.some(([v]) => v === href)
   // Un destino interno guardado que este template no tiene se muestra tal cual, marcado como no válido.
   const invalidAnchor = flagInvalidAnchor && !isAnchor && href.startsWith('#')
@@ -143,7 +145,6 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
     : SECTIONS.filter((s) => !portfolio || s.key === 'products' || s.key === 'contact').map((s) => (portfolio && s.key === 'products' ? { ...s, label: 'Proyectos' } : s))
   const targets = anchorsFor(template)
   const [pf, setPf] = useState({ profession: config?.profession ?? '', cv_url: config?.cv_url ?? '' })
-  const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const [fields, setFields] = useState(() => ({
@@ -170,6 +171,34 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
   const [highlights, setHighlights] = useState(() => textList(config?.about_highlights))
   const [titles, setTitles] = useState(() => titlesForm(config?.section_titles, TITLE_KEYS))
   const [directions, setDirections] = useState(config?.directions_url ?? '')
+
+  const draft = { pro, pf, fields, hours, stats, highlights, titles, directions }
+  const [baseline, setBaseline] = useState(draft) // lo último guardado
+
+  function discard() {
+    setPro(baseline.pro)
+    setPf(baseline.pf)
+    setFields(baseline.fields)
+    setHours(baseline.hours)
+    setStats(baseline.stats)
+    setHighlights(baseline.highlights)
+    setTitles(baseline.titles)
+    setDirections(baseline.directions)
+  }
+
+  // Índice «En esta página»: cuántos datos faltan en cada tarjeta.
+  const cards: [string, string][] = [
+    ['s-datos', 'Datos generales'], ['s-idioma', 'Idioma de la web'], ['s-inicio', 'Inicio de la web'],
+    ['s-nosotros', professional ? 'Sobre mí' : restaurant ? 'Nosotros' : 'Quiénes somos'], ['s-contacto', 'Contacto'],
+    ...(restaurant ? [['s-ubicacion', 'Ubicación'] as [string, string]] : []),
+    ...(professional ? [['s-turnos', 'Turnos online'], ['s-paginas', 'Páginas propias']] as [string, string][] : [['s-horarios', 'Horarios de atención'] as [string, string]]),
+    ['s-titulos', 'Títulos de las secciones'],
+  ]
+  const missingCards = usePublication().issues.map((issue) => {
+    const location = issue.locations.find((l) => l.section === 'negocio')
+    const anchor = location && anchorFor(location, issue.path)
+    return anchor ? cardOf(anchor, restaurant) : null
+  })
 
   function set(key: keyof typeof fields) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -213,25 +242,25 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         hours: professional ? undefined : hours,
       })
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSaved(true)
+      setBaseline(draft)
       toast.success('Cambios guardados')
-      setTimeout(() => setSaved(false), 2500)
     })
   }
 
   const whatsappBad = fields.whatsapp !== '' && !isValidWhatsapp(fields.whatsapp, CONTRACT.whatsappDigits)
 
   return (
+    <div className="min-[1240px]:grid min-[1240px]:grid-cols-[minmax(0,42rem)_13rem] min-[1240px]:items-start min-[1240px]:gap-10">
     <div className="max-w-2xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-foreground">Mi negocio</h1>
         <p className="mt-1 text-sm text-muted-foreground">Información general que aparece en tu sitio web.</p>
       </div>
 
-      <SectionIssues section="negocio" refreshKey={saved} />
+      <SectionIssues section="negocio" />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card>
+      <form id="negocio-form" onSubmit={handleSubmit} className="space-y-6">
+        <Card id="s-datos" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Datos generales</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -268,7 +297,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-idioma" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Idioma de la web</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             <NativeSelect id="language" aria-label="Idioma de la web" aria-describedby="language-help" value={fields.language} onChange={(e) => setFields((p) => ({ ...p, language: e.target.value }))}>
@@ -278,7 +307,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-inicio" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Inicio de la web</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -290,6 +319,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               <LimitedField id="hero_subtitle" multiline value={fields.hero_subtitle} onChange={setText('hero_subtitle')} limit={L['hero.subheadline']} placeholder={examples.subheadline} />
             </div>
             <ButtonFields
+              id="cta-primary"
               title="Botón principal"
               required
               labelLimit={L['hero.ctaPrimary.label']}
@@ -299,6 +329,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               onChange={(l, h) => setFields((p) => ({ ...p, hero_cta_primary_label: l, hero_cta_primary_href: h }))}
             />
             <ButtonFields
+              id="cta-secondary"
               title="Botón secundario (opcional)"
               labelLimit={L['hero.ctaPrimary.label']}
               targets={targets} flagInvalidAnchor={portfolio || professional || restaurant}
@@ -309,7 +340,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-nosotros" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">{professional ? 'Sobre mí' : restaurant ? 'Nosotros' : 'Quiénes somos'}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -323,21 +354,25 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
 
             {professional && (
               <>
+                <div id="about-education" tabIndex={-1}>
                 <CredentialList
                   legend="Formación" noun="formación" max={P.maxItems['about.education']}
                   items={pro.education} onChange={(education) => setPro((p) => ({ ...p, education }))}
                   limits={{ title: P.limits['about.education[].title'], place: P.limits['about.education[].place'], period: P.limits['about.education[].period'] }}
                 />
+                </div>
+                <div id="about-experience" tabIndex={-1}>
                 <CredentialList
                   legend="Experiencia" noun="experiencia" max={P.maxItems['about.experience']}
                   items={pro.experience} onChange={(experience) => setPro((p) => ({ ...p, experience }))}
                   limits={{ title: P.limits['about.experience[].title'], place: P.limits['about.experience[].place'], period: P.limits['about.experience[].period'] }}
                 />
+                </div>
               </>
             )}
 
             {!restaurant && (
-            <div className="space-y-2">
+            <div id="about-stats" tabIndex={-1} className="space-y-2">
               <Label>Cifras (opcional, hasta {CONTRACT.maxItems['about.stats']})</Label>
               {stats.map((s, i) => (
                 <div key={i} className="flex items-start gap-2">
@@ -359,7 +394,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             </div>
             )}
 
-            <div className="space-y-2">
+            <div id="about-highlights" tabIndex={-1} className="space-y-2">
               <Label>Destacados (opcional, hasta {CONTRACT.maxItems['about.highlights']})</Label>
               {highlights.map((h, i) => (
                 <div key={i} className="flex items-start gap-2">
@@ -382,7 +417,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-contacto" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Contacto</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -421,7 +456,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         </Card>
 
         {restaurant && (
-          <Card>
+          <Card id="s-ubicacion" tabIndex={-1}>
             <CardHeader><CardTitle className="text-base">Ubicación</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -446,7 +481,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
 
         {professional && (
           <>
-            <Card>
+            <Card id="s-turnos" tabIndex={-1}>
               <CardHeader><CardTitle className="text-base">Turnos online</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 <Label htmlFor="calcom_url">Enlace de turnos de Cal.com (opcional)</Label>
@@ -456,9 +491,9 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               </CardContent>
             </Card>
 
-            <Card>
+            <Card id="s-paginas" tabIndex={-1}>
               <CardHeader><CardTitle className="text-base">Páginas propias</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent id="pages" tabIndex={-1} className="space-y-3">
                 <p className="text-xs text-muted-foreground">Activá las secciones que quieras en una página aparte. Las demás quedan en Inicio. La página «Sobre mí» necesita título y texto.</p>
                 {PAGES.map(({ key, label }) => (
                   <div key={key} className="flex items-center justify-between gap-4">
@@ -472,7 +507,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         )}
 
         {!professional && (
-        <Card>
+        <Card id="s-horarios" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Horarios de atención</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {restaurant
@@ -499,9 +534,9 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         </Card>
         )}
 
-        <Card>
+        <Card id="s-titulos" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Títulos de las secciones (opcional)</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent id="section-titles" tabIndex={-1} className="space-y-4">
             <p className="text-xs text-muted-foreground">Si los dejás vacíos, la web usa un título neutro y no muestra subtítulo.</p>
             {sections.map(({ key, label }) => (
               <div key={key} role="group" aria-label={label} className="space-y-2 rounded-lg border p-3">
@@ -515,9 +550,23 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Separator />
-        <SaveButton isPending={isPending} saved={saved} />
       </form>
+
+      <SaveBar dirty={isDirty(draft, baseline)} formId="negocio-form" saving={isPending} onDiscard={discard} />
+    </div>
+
+    <nav aria-label="En esta página" className="sticky top-0 hidden min-[1240px]:block">
+      <p className="px-3 pb-1.5 text-xs font-semibold text-muted-foreground">En esta página</p>
+      {cards.map(([id, label]) => {
+        const count = missingCards.filter((card) => card === id).length
+        return (
+          <button key={id} type="button" onClick={() => focusWhenReady(id, 'start')} className="flex min-h-11 w-full items-center justify-between gap-2 border-l-2 border-border px-3 text-left text-sm text-foreground hover:border-primary">
+            {label}
+            {count > 0 && <span className="whitespace-nowrap text-xs font-semibold text-destructive">{count === 1 ? 'Falta 1' : `Faltan ${count}`}</span>}
+          </button>
+        )
+      })}
+    </nav>
     </div>
   )
 }

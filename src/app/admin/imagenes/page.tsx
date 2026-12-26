@@ -9,7 +9,8 @@ import { createClient } from '@/lib/supabase/client'
 import { saveErrorMessage } from '@/lib/utils'
 import { publishedImages, removedMainImages, saveThenRemove, uniquePath } from '@/lib/storage'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
-import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { isDirty } from '@/lib/save-bar'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -87,15 +88,14 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [heroAlt, setHeroAlt] = useState(config?.hero_image_alt ?? '')
   const [logoUrl, setLogoUrl] = useState<string | null>(config?.logo_url ?? null)
   const [heroUrl, setHeroUrl] = useState<string | null>(config?.hero_image_url ?? null)
-  // Lo que hay GUARDADO del logo y la imagen principal: sirve para saber, al guardar, si se quitó una y hay que borrar su archivo.
-  const [savedLogo, setSavedLogo] = useState<string | null>(config?.logo_url ?? null)
-  const [savedHero, setSavedHero] = useState<string | null>(config?.hero_image_url ?? null)
+  // Lo último GUARDADO: sirve para descartar y para saber, al guardar, si se quitó una imagen y hay que borrar su archivo.
+  const draft = { logoUrl, heroUrl, heroAlt, aboutUrl, aboutAlt }
+  const [baseline, setBaseline] = useState(draft)
   const [photos, setPhotos] = useState<LoadState<GalleryImage[]>>({ status: 'loading' })
   const gallery = photos.status === 'ready' ? photos.data : []
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const { addRef, markDeleted, finalFocus } = useFocusAfterDelete()
   const [uploading, setUploading] = useState(false)
-  const [saved, setSaved] = useState(false)
   const [uploads, setUploads] = useState(0)
   const [isPending, startTransition] = useTransition()
   const galleryInputRef = useRef<HTMLInputElement>(null)
@@ -132,15 +132,12 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           ...(professional || restaurant ? { hero_image_alt: heroAlt.trim() ? heroAlt : null } : {}),
           ...(restaurant ? { about_image_url: aboutUrl, about_image_alt: aboutAlt.trim() ? aboutAlt : null } : {}),
         }),
-        removedMainImages(published,{ logo: savedLogo, hero: savedHero }, { logo: logoUrl, hero: heroUrl }),
+        removedMainImages(published, { logo: baseline.logoUrl, hero: baseline.heroUrl }, { logo: logoUrl, hero: heroUrl }),
         siteId, removeFile
       )
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSavedLogo(logoUrl)
-      setSavedHero(heroUrl)
-      setSaved(true)
+      setBaseline(draft)
       toast.success('Imágenes guardadas')
-      setTimeout(() => setSaved(false), 2500)
     })
   }
 
@@ -184,6 +181,14 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
     })
   }
 
+  function discard() {
+    setLogoUrl(baseline.logoUrl)
+    setHeroUrl(baseline.heroUrl)
+    setHeroAlt(baseline.heroAlt)
+    setAboutUrl(baseline.aboutUrl)
+    setAboutAlt(baseline.aboutAlt)
+  }
+
   // Sin galería no se lee nada más que la configuración, que ya llegó.
   if (!onlyMain && photos.status !== 'ready') return <LoadStatus error={photos.status === 'error' ? { what: 'tu galería', onRetry: retryLoad } : undefined} />
 
@@ -194,10 +199,9 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         <p className="mt-1 text-sm text-muted-foreground">{professional ? 'Tu foto profesional.' : onlyMain ? 'Imagen principal de tu web.' : restaurant ? 'Imagen principal, foto de Nosotros y galería.' : 'Logo, imagen principal y galería de fotos.'}</p>
       </div>
 
-      {/* En restaurante las fotos y descripciones de la galería también cambian los avisos. */}
-      <SectionIssues section="imagenes" refreshKey={restaurant ? `${saved}|${gallery.map((g) => `${g.id}:${g.caption ?? ''}`).join()}` : saved} />
+      <SectionIssues section="imagenes" />
 
-      <form onSubmit={handleSaveMain} className="space-y-6">
+      <form id="imagenes-form" onSubmit={handleSaveMain} className="space-y-6">
         {!onlyMain && !restaurant && (
         <Card>
           <CardHeader><CardTitle className="text-base">Logo</CardTitle></CardHeader>
@@ -210,7 +214,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
         <Card>
           <CardHeader><CardTitle className="text-base">{professional ? 'Foto profesional' : restaurant ? 'Imagen principal' : 'Imagen principal (hero)'}</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent id="img-hero" tabIndex={-1} className="space-y-2">
             {!onlyMain && !restaurant && <NotPublishedNotice />}
             <ImageUpload bucket="images" path={`${siteId}/hero`} currentUrl={heroUrl} onUpload={(url) => setHeroUrl(url || null)} label={professional ? 'Subir foto' : 'Subir imagen principal'} onBusy={setUploads} />
             {professional && (
@@ -229,21 +233,19 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
         {restaurant && (
           <Card>
             <CardHeader><CardTitle className="text-base">Foto de Nosotros</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent id="img-about" tabIndex={-1} className="space-y-2">
               <ImageUpload bucket="images" path={`${siteId}/about`} currentUrl={aboutUrl} onUpload={(url) => setAboutUrl(url || null)} label="Subir foto de Nosotros" onBusy={setUploads} />
               <AltField id="about_alt" value={aboutAlt} onChange={setAboutAlt} limit={R.limits['about.image.alt']} placeholder={RESTAURANT_EXAMPLES.aboutAlt} missing={!!aboutUrl && !aboutAlt.trim()} />
             </CardContent>
           </Card>
         )}
-
-        <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} />
       </form>
 
       {!onlyMain && (
       <>
       <Separator />
 
-      <div className="space-y-4">
+      <div id="gallery" tabIndex={-1} className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-medium text-foreground">Galería de fotos</h2>
@@ -301,6 +303,8 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       </div>
       </>
       )}
+
+      <SaveBar dirty={isDirty(draft, baseline)} formId="imagenes-form" saving={isPending} busy={uploads > 0} onDiscard={discard} />
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm" finalFocus={finalFocus}>

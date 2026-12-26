@@ -1,5 +1,7 @@
 import { createClient } from './client'
-import { unwrapRead } from '../site-load'
+import { unwrapRead, writeError } from '../site-load'
+import { markSaved, setPublication } from '../publication-store'
+import { saveErrorMessage } from '../utils'
 import type {
   SiteConfig,
   GalleryImage,
@@ -7,6 +9,19 @@ import type {
   Product,
   Testimonial,
 } from '@/types/database'
+
+// Resultado de una escritura: si salió bien, el estado de publicación hay que volver a consultarlo.
+function written(error: { message?: string } | null): { error: string | null } {
+  const message = writeError(error)
+  if (message) return failed(message)
+  markSaved()
+  return { error: null }
+}
+// La barra muestra el fallo: el aviso emergente solo no alcanza.
+function failed(message: string) {
+  setPublication({ saveError: `${saveErrorMessage(message)} Lo que escribiste no se perdió.` })
+  return { error: message }
+}
 
 // ── site_config ──────────────────────────────────────────────────────────────
 
@@ -32,9 +47,9 @@ export async function upsertSiteConfig(
     .update(values)
     .eq('site_id', siteId)
     .select('id')
-  if (error) return { error: error.message }
-  if (!data?.length) return { error: 'Tu sitio todavía no tiene configuración. Pedile a la agencia que la cree.' }
-  return { error: null }
+  if (error) return written(error)
+  if (!data?.length) return failed('Tu sitio todavía no tiene configuración. Pedile a la agencia que la cree.')
+  return written(null)
 }
 
 // ── gallery ───────────────────────────────────────────────────────────────────
@@ -58,7 +73,7 @@ export async function addGalleryImage(
   const { error } = await supabase
     .from('gallery')
     .insert({ site_id: siteId, image_url: imageUrl, caption: caption ?? null })
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 export async function updateGalleryImage(
@@ -67,13 +82,13 @@ export async function updateGalleryImage(
 ): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('gallery').update(values).eq('id', id)
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 export async function deleteGalleryImage(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('gallery').delete().eq('id', id)
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 // ── services ──────────────────────────────────────────────────────────────────
@@ -96,13 +111,13 @@ export async function upsertService(
   const { error } = await supabase
     .from('services')
     .upsert({ site_id: siteId, ...values })
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 export async function deleteService(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('services').delete().eq('id', id)
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 // ── products ──────────────────────────────────────────────────────────────────
@@ -125,13 +140,13 @@ export async function upsertProduct(
   const { error } = await supabase
     .from('products')
     .upsert({ site_id: siteId, ...values })
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 export async function deleteProduct(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('products').delete().eq('id', id)
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 // ── testimonials ──────────────────────────────────────────────────────────────
@@ -154,11 +169,11 @@ export async function upsertTestimonial(
   const { error } = await supabase
     .from('testimonials')
     .upsert({ site_id: siteId, ...values })
-  return { error: error?.message ?? null }
+  return written(error)
 }
 
 export async function deleteTestimonial(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   const { error } = await supabase.from('testimonials').delete().eq('id', id)
-  return { error: error?.message ?? null }
+  return written(error)
 }

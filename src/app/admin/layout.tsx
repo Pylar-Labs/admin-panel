@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { useUser } from '@/hooks/useUser'
 import { useActiveSite } from '@/hooks/useActiveSite'
 import { useSiteLoad } from '@/hooks/useSiteLoad'
+import { usePublicationSync } from '@/hooks/usePublication'
 import { getSiteConfig } from '@/lib/supabase/queries'
 
 // Páginas del admin que no editan datos de un sitio: se pueden abrir sin haber elegido cliente.
@@ -21,6 +22,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { state: siteConfig } = useSiteLoad(siteId, getSiteConfig)
+  usePublicationSync(isAdmin ? null : siteId, isAdmin)
 
   if (loading) {
     return (
@@ -79,6 +81,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             children
           )}
         </main>
+        {/* Lugar de la barra de guardado: la dibuja cada pantalla (`SaveBar`) y no tapa el contenido. */}
+        <div id="save-bar" className="shrink-0" />
       </div>
     </div>
   )
