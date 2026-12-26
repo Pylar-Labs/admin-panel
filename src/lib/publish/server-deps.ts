@@ -68,8 +68,10 @@ export function makeDeps(userClient: SupabaseClient): Deps {
       const status = prev.status === 'publishing' ? 'idle' : prev.status
       throwOn((await deploy().update({ status, locked_at: null, updated_at: new Date().toISOString() }).eq('site_id', siteId)).error)
     },
-    async update(siteId, patch) {
-      throwOn((await deploy().update({ ...patch, updated_at: new Date().toISOString() }).eq('site_id', siteId)).error)
+    async update(siteId, patch, when) {
+      let query = deploy().update({ ...patch, updated_at: new Date().toISOString() }).eq('site_id', siteId)
+      for (const [column, value] of Object.entries(when ?? {})) query = value === null ? query.is(column, null) : query.eq(column, value)
+      throwOn((await query).error)
     },
     async saveVersion(siteId, patch) {
       throwOn((await deploy().update({ ...patch, updated_at: new Date().toISOString() }).eq('site_id', siteId)).error)

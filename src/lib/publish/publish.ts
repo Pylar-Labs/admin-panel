@@ -6,6 +6,7 @@ import { locateErrors, errorsForSection } from './locate-errors.ts'
 import type { ContractError, LocatedError, Section } from './locate-errors.ts'
 import { itemWords, planLimitMessage } from '../clients/template.ts'
 import { logFailure } from './log.ts'
+import { sameContent } from './github.ts'
 
 const LOCK_MS = 10 * 60_000 // una publicación sin terminar se libera a los 10 minutos (RF-7)
 export const MSG_SAVED_NOT_LIVE = 'Datos guardados, la web aún no se actualizó.'
@@ -29,7 +30,8 @@ export type Deps = {
   // Toma el bloqueo con un único UPDATE condicionado; devuelve la fila anterior y la nueva, o null si hay otra en curso.
   acquire: (siteId: string, nowIso: string, cutoffIso: string) => Promise<{ prev: DeployRow; row: DeployRow } | null>
   restore: (siteId: string, prev: DeployRow) => Promise<void>
-  update: (siteId: string, patch: Partial<DeployRow>) => Promise<void>
+  // Con `when`, solo escribe si la fila sigue teniendo esos valores.
+  update: (siteId: string, patch: Partial<DeployRow>, when?: Pick<DeployRow, 'status' | 'last_commit_sha'>) => Promise<void>
   saveVersion: (siteId: string, patch: Partial<DeployRow>) => Promise<void> // lanza si no se pudo guardar
   getRow: (siteId: string) => Promise<DeployRow | null>
   loadRows: (siteId: string) => Promise<SiteRows | null> // lo último guardado, con la sesión del usuario (RLS)
@@ -141,6 +143,7 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
   const { prev, row } = got
   // Cualquier salida antes de guardar devuelve el sitio a su estado anterior: no queda el bloqueo tomado.
   const abort = async (result: PublishResult) => { await deps.restore(siteId, prev); return result }
+  let versionSaved = false
   try {
     const notConnected = () => abort({ status: 'not_configured', message: 'Tu web todavía no está conectada para publicar. Pedile a la agencia que la configure.' })
     if (!row.github_repo) return await notConnected()
@@ -162,9 +165,12 @@ export async function publishSite(siteId: string, userId: string, deps: Deps): P
     } catch {
       return await abort({ status: 'save_failed', message: 'No se pudo guardar la versión. No cambió nada: intentá de nuevo.' })
     }
+    versionSaved = true
     return await deliver(siteId, row, data, deps, nowIso)
   } catch (e) {
     logFailure('publicar', siteId, e)
+    // Con la versión ya guardada, volver a «publicado» afirmaría que la web la tiene.
+    if (versionSaved) prev.status = 'deploy_failed'
     return await abort({
       status: 'unavailable',
       message: isMissingCredentials(e)
@@ -204,13 +210,32 @@ export async function retryDeploy(siteId: string, _userId: string, deps: Deps): 
   return deliver(siteId, row, row.published_data, deps, nowIso)
 }
 
-export type PublishStatus = { status: Status; message: string | null; publishedAt: string | null; canRetry: boolean }
+// Lo guardado frente a lo publicado (S11): lo que dice la insignia. `unknown`: no se afirma nada.
+export type Publication = 'pending' | 'publishing' | 'up_to_date' | 'failed' | 'unknown'
+export type PublishStatus = { status: Status; message: string | null; publishedAt: string | null; canRetry: boolean; publication: Publication }
+
+// `published_data` se guarda antes de entregar: «al día» solo con la entrega confirmada y el mismo archivo.
+async function comparePublication(siteId: string, status: Status, published: DeployRow['published_data'], deps: Deps): Promise<Publication> {
+  if (status === 'publishing') return 'publishing'
+  if (status === 'deploy_failed') return 'failed'
+  // `idle`: nunca publicada, o una publicación que quedó a medias (bloqueo vencido).
+  if (status === 'idle' || !published) return 'pending'
+  try {
+    const rows = await deps.loadRows(siteId)
+    if (!rows) return 'unknown'
+    if (!sameContent(JSON.stringify(published), JSON.stringify(buildSiteData(rows).data))) return 'pending'
+    return status === 'published' ? 'up_to_date' : 'publishing'
+  } catch (e) {
+    logFailure('comparar', siteId, e)
+    return 'unknown'
+  }
+}
 
 // Estado que ven todos los usuarios del sitio. Nunca incluye enlaces, repositorio ni credenciales (RF-11).
 // «Publicado» solo cuando Vercel confirma el despliegue (RF-10).
 export async function getPublishStatus(siteId: string, deps: Deps): Promise<PublishStatus> {
   const row = await deps.getRow(siteId)
-  if (!row) return { status: 'idle', message: null, publishedAt: null, canRetry: false }
+  if (!row) return { status: 'idle', message: null, publishedAt: null, canRetry: false, publication: 'pending' }
   const now = deps.now()
   let status = row.status
   let message = row.last_message
@@ -227,10 +252,10 @@ export async function getPublishStatus(siteId: string, deps: Deps): Promise<Publ
       unanswered = true
       logFailure('confirmar', siteId, e)
       // Token rechazado: esperar no sirve. No se guarda: con el token arreglado la siguiente consulta confirma.
-      if (isMissingCredentials(e)) return { status: 'deploy_failed', message: MSG_UNCONFIRMED, publishedAt: null, canRetry: false }
+      if (isMissingCredentials(e)) return { status: 'deploy_failed', message: MSG_UNCONFIRMED, publishedAt: null, canRetry: false, publication: 'unknown' }
     }
     if (deployment?.state === 'READY') {
-      await deps.update(siteId, { status: 'published', last_message: null })
+      await deps.update(siteId, { status: 'published', last_message: null }, { status: 'saved', last_commit_sha: row.last_commit_sha })
       status = 'published'
       message = null
     } else if (deployment?.state === 'ERROR' || deployment?.state === 'CANCELED' || now - started > LOCK_MS) {
@@ -243,5 +268,6 @@ export async function getPublishStatus(siteId: string, deps: Deps): Promise<Publ
     }
   }
   const failed = status === 'deploy_failed' ? message ?? MSG_SAVED_NOT_LIVE : null
-  return { status, message: failed, publishedAt: status === 'published' ? row.published_at : null, canRetry: failed !== null && failed !== MSG_DENIED_DELIVERY && failed !== MSG_UNCONFIRMED }
+  const publication = await comparePublication(siteId, status, row.published_data, deps)
+  return { status, message: failed, publishedAt: status === 'published' ? row.published_at : null, canRetry: failed !== null && failed !== MSG_DENIED_DELIVERY && failed !== MSG_UNCONFIRMED, publication }
 }
