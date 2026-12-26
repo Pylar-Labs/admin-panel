@@ -13,7 +13,7 @@ import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { NotPublishedNotice } from '@/components/admin/NotPublishedNotice'
 import { SectionIssues } from '@/components/admin/SectionIssues'
@@ -287,7 +287,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar imagen?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+          <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>

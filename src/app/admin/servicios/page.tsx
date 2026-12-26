@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
@@ -166,7 +166,8 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
           <DialogHeader>
             <DialogTitle>{editing ? 'Editar servicio' : 'Nuevo servicio'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 pt-2">
+          <form onSubmit={handleSave} className="flex min-h-0 flex-col">
+            <DialogBody>
             <div className="space-y-2">
               <Label htmlFor="title">Nombre del servicio</Label>
               <LimitedField id="title" value={form.title} onChange={(v) => setForm((f) => ({ ...f, title: v }))} limit={L['services[].title']} placeholder={examplesFor(template).service} required />
@@ -189,6 +190,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
               <Label htmlFor="svc-order">Orden</Label>
               <Input id="svc-order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} className="w-24" />
             </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
               <SaveButton isPending={isPending} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
@@ -200,7 +202,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar servicio?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+          <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>

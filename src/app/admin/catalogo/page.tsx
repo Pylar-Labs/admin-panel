@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { ImageUpload } from '@/components/admin/ImageUpload'
@@ -325,7 +325,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
           <DialogHeader>
             <DialogTitle>{editing ? `Editar ${noun}` : `Nuevo ${noun}`}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 pt-2">
+          <form onSubmit={handleSave} className="flex min-h-0 flex-col">
+            <DialogBody>
             <div className="space-y-2">
               <Label>Foto del {noun}</Label>
               <ImageUpload
@@ -388,6 +389,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               <Label htmlFor="prod-order">Orden</Label>
               <Input id="prod-order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} className="w-24" />
             </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
               <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
@@ -399,7 +401,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar {noun}?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+          <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>

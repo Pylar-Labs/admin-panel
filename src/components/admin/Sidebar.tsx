@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import {
   Building2,
   Image,
@@ -15,11 +17,13 @@ import {
   Users,
   Rocket,
   FileText,
+  LogOut,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSiteTemplate } from '@/hooks/useSiteTemplate'
 import { useCatalogShown } from '@/hooks/useCatalogShown'
 import { useUser } from '@/hooks/useUser'
+import { useSignOut } from '@/hooks/useSignOut'
 import { COMMON_SECTIONS, sectionsFor } from '@/lib/sections'
 import { sectionLabel } from '@/lib/publish/locate-errors'
 
@@ -40,6 +44,7 @@ type Access = { isAdmin: boolean; hasClient: boolean }
 
 function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void } & Access) {
   const pathname = usePathname()
+  const signOut = useSignOut()
   const { template, plan } = useSiteTemplate()
   const { siteId } = useUser()
   // Mientras no se sabe, el catálogo no se muestra: así el menú no lo enseña para quitarlo después.
@@ -52,16 +57,17 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
     : siteItems
 
   return (
-    <nav className="flex flex-col gap-0.5 p-3">
+    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3">
       <div className="mb-3 flex items-center justify-between px-2 pt-1">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
           Panel
         </span>
         {onClose && (
           <button
+            type="button"
             onClick={onClose}
             aria-label="Cerrar menú"
-            className="text-muted-foreground hover:text-foreground lg:hidden"
+            className="-my-3 -mr-2 flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
           >
             <X size={18} />
           </button>
@@ -73,8 +79,9 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
           key={href}
           href={href}
           onClick={onClose}
+          aria-current={pathname.startsWith(href) ? 'page' : undefined}
           className={cn(
-            'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+            'flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
             pathname.startsWith(href)
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
@@ -84,6 +91,17 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
           {label}
         </Link>
       ))}
+
+      {onClose && (
+        <button
+          type="button"
+          onClick={signOut}
+          className="mt-2 flex min-h-11 shrink-0 items-center gap-3 border-t border-sidebar-border px-3 text-sm font-medium text-sidebar-foreground hover:text-foreground"
+        >
+          <LogOut size={17} />
+          Salir
+        </button>
+      )}
     </nav>
   )
 }
@@ -91,8 +109,9 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
 export function MobileMenuButton({ onClick }: { onClick: () => void }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+      className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
       aria-label="Abrir menú"
     >
       <Menu size={20} />
@@ -100,31 +119,44 @@ export function MobileMenuButton({ onClick }: { onClick: () => void }) {
   )
 }
 
+function Brand({ isAdmin }: { isAdmin: boolean }) {
+  return (
+    <div className="flex h-14 shrink-0 items-center px-5 border-b border-sidebar-border">
+      <span className="font-bold text-sm tracking-tight text-foreground">Pylar Labs</span>
+      {isAdmin && <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>}
+    </div>
+  )
+}
+
 export function Sidebar({ isOpen, onClose, isAdmin, hasClient }: { isOpen: boolean; onClose: () => void } & Access) {
+  // Si la ventana pasa a escritorio con el menú abierto, se cierra: oculto y modal dejaría la pantalla bloqueada.
+  useEffect(() => {
+    if (!isOpen) return
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    const closeOnDesktop = () => { if (desktop.matches) onClose() }
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => desktop.removeEventListener('change', closeOnDesktop)
+  }, [isOpen, onClose])
+
   return (
     <>
       {/* Desktop */}
       <aside className="hidden lg:flex lg:w-56 lg:flex-shrink-0 lg:flex-col lg:border-r lg:border-sidebar-border lg:bg-sidebar">
-        <div className="flex h-14 items-center px-5 border-b border-sidebar-border">
-          <span className="font-bold text-sm tracking-tight text-foreground">Pylar Labs</span>
-          {isAdmin && <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>}
-        </div>
+        <Brand isAdmin={isAdmin} />
         <SidebarContent isAdmin={isAdmin} hasClient={hasClient} />
       </aside>
 
-      {/* Mobile overlay */}
-      {isOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-          <aside className="absolute left-0 top-0 h-full w-64 bg-sidebar shadow-2xl border-r border-sidebar-border">
-            <div className="flex h-14 items-center px-5 border-b border-sidebar-border">
-              <span className="font-bold text-sm tracking-tight text-foreground">Pylar Labs</span>
-              {isAdmin && <span className="ml-1.5 text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">admin</span>}
-            </div>
+      {/* Móvil: diálogo modal (foco contenido, Escape y vuelta del foco al botón que lo abrió). */}
+      <DialogPrimitive.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose() }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Backdrop className="fixed inset-0 z-40 bg-black/50 duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 lg:hidden" />
+          <DialogPrimitive.Popup className="fixed top-0 left-0 z-50 flex h-dvh w-64 flex-col border-r border-sidebar-border bg-sidebar shadow-2xl outline-none duration-200 data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left lg:hidden">
+            <DialogPrimitive.Title className="sr-only">Menú</DialogPrimitive.Title>
+            <Brand isAdmin={isAdmin} />
             <SidebarContent onClose={onClose} isAdmin={isAdmin} hasClient={hasClient} />
-          </aside>
-        </div>
-      )}
+          </DialogPrimitive.Popup>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </>
   )
 }

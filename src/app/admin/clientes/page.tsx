@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/admin/NativeSelect'
 import { DEFAULT_PLAN, itemWords, OFFERED_TEMPLATES, parseAnalytics, PLAN_LABEL, PLAN_LIMIT, plansFor, TEMPLATE_LABEL, type Plan } from '@/lib/clients/template'
 import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 
 const STATUS_LABEL: Record<ClientRow['status'], string> = {
@@ -438,7 +438,7 @@ export default function ClientesPage() {
         <DialogContent showCloseButton={!savingPlan} initialFocus={planRef}>
           {planTarget && (
             <form
-              className="grid gap-4"
+              className="flex min-h-0 flex-col"
               onSubmit={(e) => {
                 e.preventDefault()
                 if (newPlan !== planTarget.plan) void handlePlan()
@@ -446,6 +446,8 @@ export default function ClientesPage() {
             >
               <DialogHeader>
                 <DialogTitle>Cambiar plan</DialogTitle>
+              </DialogHeader>
+              <DialogBody>
                 <DialogDescription render={<div className="space-y-2" />}>
                   <p className="break-words">
                     Cliente «{planTarget.businessName || 'sin nombre'}». Plan actual: {planLabel(planTarget.plan)}. Plan nuevo: {planLabel(newPlan)}.
@@ -461,7 +463,6 @@ export default function ClientesPage() {
                   )}
                   <p>La web publicada no cambia hasta que el cliente publique.</p>
                 </DialogDescription>
-              </DialogHeader>
               <div className="space-y-2">
                 <Label htmlFor="new-plan">Plan nuevo</Label>
                 <NativeSelect id="new-plan" ref={planRef} value={newPlan} onChange={(e) => setNewPlan(e.target.value)} disabled={savingPlan}>
@@ -471,6 +472,7 @@ export default function ClientesPage() {
                 </NativeSelect>
               </div>
               {planError && <p role="alert" className="text-sm text-destructive">{planError}</p>}
+              </DialogBody>
               <DialogFooter>
                 <Button type="button" variant="outline" disabled={savingPlan} onClick={() => setPlanTarget(null)}>
                   Cancelar
@@ -493,7 +495,7 @@ export default function ClientesPage() {
         <DialogContent showCloseButton={!savingStats} initialFocus={ga4Ref}>
           {statsTarget && (
             <form
-              className="grid gap-4"
+              className="flex min-h-0 flex-col"
               onSubmit={(e) => {
                 e.preventDefault()
                 setTouched({ ga4: true, pixel: true })
@@ -502,6 +504,8 @@ export default function ClientesPage() {
             >
               <DialogHeader>
                 <DialogTitle>Analítica</DialogTitle>
+              </DialogHeader>
+              <DialogBody>
                 <DialogDescription render={<div className="space-y-2" />}>
                   <p className="break-words">
                     Cliente «{statsTarget.businessName || 'sin nombre'}». Plan: {planLabel(statsTarget.plan)}. Dejá un campo vacío para quitarlo.
@@ -509,7 +513,6 @@ export default function ClientesPage() {
                   <p>Se aplica cuando el cliente vuelve a publicar. Con Esencial o sin plan se guarda, pero no se publica.</p>
                   <p>En la propiedad de Google Analytics 4 apagá la «medición mejorada»; si no, también medirá clics y desplazamiento.</p>
                 </DialogDescription>
-              </DialogHeader>
               <div className="space-y-2">
                 <Label htmlFor="ga4-id">ID de Google Analytics 4</Label>
                 <Input id="ga4-id" ref={ga4Ref} value={ga4} onChange={(e) => setGa4(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, ga4: true }))} aria-invalid={ga4Error ? true : undefined} aria-describedby={ga4Error ? 'ga4-help ga4-error' : 'ga4-help'} autoComplete="off" spellCheck={false} disabled={savingStats} />
@@ -523,6 +526,7 @@ export default function ClientesPage() {
                 {pixelError && <p id="pixel-error" role="alert" className="text-sm text-destructive">{pixelError}</p>}
               </div>
               {statsError && <p role="alert" className="text-sm text-destructive">{statsError}</p>}
+              </DialogBody>
               <DialogFooter>
                 <Button type="button" variant="outline" disabled={savingStats} onClick={() => setStatsTarget(null)}>
                   Cancelar
@@ -546,7 +550,7 @@ export default function ClientesPage() {
         <DialogContent showCloseButton={!deleting} initialFocus={confirmRef}>
           {target && (
             <form
-              className="grid gap-4"
+              className="flex min-h-0 flex-col"
               onSubmit={(e) => {
                 e.preventDefault()
                 if (confirmationMatches(typed, expectedConfirmation(target.businessName))) void handleDelete()
@@ -554,6 +558,8 @@ export default function ClientesPage() {
             >
               <DialogHeader>
                 <DialogTitle>Eliminar cliente</DialogTitle>
+              </DialogHeader>
+              <DialogBody>
                 <DialogDescription render={<div className="space-y-2" />}>
                   <p>
                     Vas a eliminar a «{target.businessName || 'sin nombre'}» ({target.email ?? 'sin usuario'}). Se borran su usuario de acceso, sus imágenes y todos sus datos. No se puede deshacer.
@@ -570,7 +576,6 @@ export default function ClientesPage() {
                     </p>
                   )}
                 </DialogDescription>
-              </DialogHeader>
               <div className="space-y-2">
                 <Label htmlFor="confirm-delete">Para confirmar, escribí «{expectedConfirmation(target.businessName)}»</Label>
                 <Input
@@ -598,6 +603,7 @@ export default function ClientesPage() {
                   )}
                 </div>
               )}
+              </DialogBody>
               <DialogFooter>
                 <Button type="button" variant="outline" disabled={deleting} onClick={() => setTarget(null)}>
                   Cancelar

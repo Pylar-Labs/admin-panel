@@ -1,7 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { useSignOut } from '@/hooks/useSignOut'
 import { MobileMenuButton } from './Sidebar'
 import { Button } from '@/components/ui/button'
 import { useTheme } from 'next-themes'
@@ -13,19 +12,12 @@ interface HeaderProps {
 }
 
 export function Header({ businessName, onMenuClick }: HeaderProps) {
-  const router = useRouter()
+  const signOut = useSignOut()
   const { resolvedTheme, setTheme } = useTheme()
-
-  async function handleSignOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/login')
-    router.refresh()
-  }
 
   return (
     <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 gap-3">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <MobileMenuButton onClick={onMenuClick} />
         <span className="font-semibold text-foreground truncate max-w-[160px] sm:max-w-xs">
           {businessName ?? 'Mi negocio'}
@@ -48,7 +40,7 @@ export function Header({ businessName, onMenuClick }: HeaderProps) {
         <Button
           variant="ghost"
           size="sm"
-          onClick={handleSignOut}
+          onClick={signOut}
           className="text-muted-foreground hover:text-foreground"
           aria-label="Cerrar sesión"
         >

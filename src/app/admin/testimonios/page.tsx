@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SaveButton } from '@/components/admin/SaveButton'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { SectionIssues } from '@/components/admin/SectionIssues'
@@ -160,7 +160,8 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
           <DialogHeader>
             <DialogTitle>{editing ? 'Editar testimonio' : 'Nuevo testimonio'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 pt-2">
+          <form onSubmit={handleSave} className="flex min-h-0 flex-col">
+            <DialogBody>
             <div className="space-y-2">
               <Label htmlFor="author_name">Nombre del cliente</Label>
               <LimitedField id="author_name" value={form.author_name} onChange={(v) => setForm((f) => ({ ...f, author_name: v }))} limit={L['testimonials[].name']} placeholder="María García" required />
@@ -183,6 +184,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
                 <Input id="order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} />
               </div>
             </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
               <SaveButton isPending={isPending} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
@@ -196,7 +198,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
           <DialogHeader>
             <DialogTitle>¿Eliminar testimonio?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p>
+          <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>
