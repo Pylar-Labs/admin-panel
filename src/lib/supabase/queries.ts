@@ -41,12 +41,12 @@ export async function upsertSiteConfig(
 
 export async function getGallery(siteId: string): Promise<GalleryImage[]> {
   const supabase = createClient()
-  const { data } = await supabase
+  const result = await supabase
     .from('gallery')
     .select('*')
     .eq('site_id', siteId)
     .order('order', { ascending: true })
-  return data ?? []
+  return unwrapRead<GalleryImage[]>(result) ?? []
 }
 
 export async function addGalleryImage(
@@ -80,12 +80,12 @@ export async function deleteGalleryImage(id: string): Promise<{ error: string | 
 
 export async function getServices(siteId: string): Promise<Service[]> {
   const supabase = createClient()
-  const { data } = await supabase
+  const result = await supabase
     .from('services')
     .select('*')
     .eq('site_id', siteId)
     .order('order', { ascending: true })
-  return data ?? []
+  return unwrapRead<Service[]>(result) ?? []
 }
 
 export async function upsertService(
@@ -138,12 +138,12 @@ export async function deleteProduct(id: string): Promise<{ error: string | null 
 
 export async function getTestimonials(siteId: string): Promise<Testimonial[]> {
   const supabase = createClient()
-  const { data } = await supabase
+  const result = await supabase
     .from('testimonials')
     .select('*')
     .eq('site_id', siteId)
     .order('order', { ascending: true })
-  return data ?? []
+  return unwrapRead<Testimonial[]>(result) ?? []
 }
 
 export async function upsertTestimonial(

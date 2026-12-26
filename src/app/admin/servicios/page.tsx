@@ -5,7 +5,9 @@ import { toast } from 'sonner'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { sectionsFor } from '@/lib/sections'
 import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
-import { useUser } from '@/hooks/useUser'
+import { LoadStatus } from '@/components/admin/LoadStatus'
+import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
+import { afterRead, type LoadState } from '@/lib/site-load'
 import { getServices, upsertService, deleteService } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
 import { examplesFor } from '@/lib/examples'
@@ -26,35 +28,33 @@ import type { Service, SiteTemplate } from '@/types/database'
 
 const EMPTY_FORM = { title: '', description: '', order: 0, icon: '' }
 
-function ServiciosEditor({ template }: { template: SiteTemplate }) {
+function ServiciosEditor({ siteId, template }: { siteId: string; template: SiteTemplate }) {
   const CONTRACT = contractFor(template)
   const L = CONTRACT.limits
-  const { siteId } = useUser()
-  const [items, setItems] = useState<Service[]>([])
+  const [list, setList] = useState<LoadState<Service[]>>({ status: 'loading' })
+  const items = list.status === 'ready' ? list.data : []
   const [dialogOpen, setDialogOpen] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { addRef, markDeleted, finalFocus } = useFocusAfterDelete()
   const [editing, setEditing] = useState<Service | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  // Pedir los datos y aplicarlos van separados: el estado se guarda dentro de un .then, no dentro del efecto.
-  const fetchData = useCallback(async () => {
-    if (!siteId) return null
-    const data = await getServices(siteId)
-    return { data }
-  }, [siteId])
-
-  const apply = useCallback((loaded: Awaited<ReturnType<typeof fetchData>>) => {
-    if (!loaded) return
-    setItems(loaded.data)
-  }, [])
-
-  const load = useCallback(() => fetchData().then(apply), [fetchData, apply])
+  // El estado se guarda dentro de un .then, no dentro del efecto.
+  const load = useCallback(() => getServices(siteId).then(
+    (data) => setList((previous) => afterRead(previous, data)),
+    () => setList((previous) => afterRead(previous, null)),
+  ), [siteId])
 
   useEffect(() => {
-    fetchData().then(apply)
-  }, [fetchData, apply])
+    load()
+  }, [load])
+
+  function retryLoad() {
+    setList({ status: 'loading' })
+    load()
+  }
 
   function openNew() {
     setEditing(null)
@@ -99,6 +99,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
       const { error } = await deleteService(id)
       if (error) { toast.error('Error al eliminar.'); return }
       toast.success('Servicio eliminado')
+      markDeleted()
       setConfirmId(null)
       load()
     })
@@ -111,6 +112,8 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
     load()
   }
 
+  if (list.status !== 'ready') return <LoadStatus error={list.status === 'error' ? { what: 'tus servicios', onRetry: retryLoad } : undefined} />
+
   return (
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
@@ -118,7 +121,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
           <h1 className="text-xl font-semibold text-foreground">Servicios</h1>
           <p className="mt-1 text-sm text-muted-foreground">Lo que ofrecés a tus clientes.</p>
         </div>
-        <Button onClick={openNew} size="sm" className="gap-1.5">
+        <Button ref={addRef} onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
         </Button>
       </div>
@@ -203,7 +206,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
       </Dialog>
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm" finalFocus={finalFocus}>
           <DialogHeader><DialogTitle>¿Eliminar servicio?</DialogTitle></DialogHeader>
           <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
@@ -219,7 +222,7 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
 export default function ServiciosPage() {
   return (
     <SiteConfigGate>
-      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('servicios') ? <ServiciosEditor template={config?.template ?? 'landing'} /> : <SectionNotUsed />)}
+      {(siteId, config) => (sectionsFor(config?.template ?? 'landing').includes('servicios') ? <ServiciosEditor siteId={siteId} template={config?.template ?? 'landing'} /> : <SectionNotUsed />)}
     </SiteConfigGate>
   )
 }

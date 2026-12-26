@@ -16,6 +16,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { NotPublishedNotice } from '@/components/admin/NotPublishedNotice'
+import { LoadStatus } from '@/components/admin/LoadStatus'
+import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
+import { afterRead, type LoadState } from '@/lib/site-load'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { Label } from '@/components/ui/label'
@@ -87,8 +90,10 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   // Lo que hay GUARDADO del logo y la imagen principal: sirve para saber, al guardar, si se quitó una y hay que borrar su archivo.
   const [savedLogo, setSavedLogo] = useState<string | null>(config?.logo_url ?? null)
   const [savedHero, setSavedHero] = useState<string | null>(config?.hero_image_url ?? null)
-  const [gallery, setGallery] = useState<GalleryImage[]>([])
+  const [photos, setPhotos] = useState<LoadState<GalleryImage[]>>({ status: 'loading' })
+  const gallery = photos.status === 'ready' ? photos.data : []
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { addRef, markDeleted, finalFocus } = useFocusAfterDelete()
   const [uploading, setUploading] = useState(false)
   const [saved, setSaved] = useState(false)
   const [uploads, setUploads] = useState(0)
@@ -97,11 +102,19 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const activePhotos = gallery.filter((g) => g.active !== false).length
 
   // El estado se guarda dentro de un .then, no dentro del efecto.
-  const load = useCallback(() => getGallery(siteId).then(setGallery), [siteId])
+  const load = useCallback(() => getGallery(siteId).then(
+    (data) => setPhotos((previous) => afterRead(previous, data)),
+    () => setPhotos((previous) => afterRead(previous, null)),
+  ), [siteId])
 
   useEffect(() => {
-    getGallery(siteId).then(setGallery)
-  }, [siteId])
+    load()
+  }, [load])
+
+  function retryLoad() {
+    setPhotos({ status: 'loading' })
+    load()
+  }
 
   // Borra el archivo del bucket al quitar una imagen. Mejor esfuerzo y SIEMPRE después de quitar la referencia de la base:
   // si falla, queda un archivo suelto (como antes), nunca una referencia a un archivo que no existe. Solo borra dentro de la
@@ -165,10 +178,14 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       const error = await saveThenRemove(() => deleteGalleryImage(id), published ? [] : [url], siteId, removeFile)
       if (error) { toast.error('Error al eliminar.'); return }
       toast.success('Imagen eliminada')
+      markDeleted()
       setConfirmId(null)
       load()
     })
   }
+
+  // Sin galería no se lee nada más que la configuración, que ya llegó.
+  if (!onlyMain && photos.status !== 'ready') return <LoadStatus error={photos.status === 'error' ? { what: 'tu galería', onRetry: retryLoad } : undefined} />
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -233,7 +250,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
             <p className="text-sm text-muted-foreground">Podés subir varias imágenes a la vez.{restaurant && ` Hasta ${maxPhotos}, cada una con su descripción.`}</p>
             {!restaurant && <NotPublishedNotice />}
           </div>
-          <Button size="sm" variant="outline" className="gap-1.5" disabled={uploading} onClick={() => galleryInputRef.current?.click()}>
+          <Button ref={addRef} size="sm" variant="outline" className="gap-1.5" disabled={uploading} onClick={() => galleryInputRef.current?.click()}>
             <Upload size={14} />
             {uploading ? 'Subiendo...' : 'Subir fotos'}
           </Button>
@@ -286,7 +303,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
       )}
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm" finalFocus={finalFocus}>
           <DialogHeader><DialogTitle>¿Eliminar imagen?</DialogTitle></DialogHeader>
           <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>

@@ -24,7 +24,8 @@ import { isOverMaxItems, needsFullUrl } from '@/lib/contract/limits'
 import { makeSlug } from '@/lib/slug'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { LoadStatus } from '@/components/admin/LoadStatus'
+import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
 import { afterRead, type LoadState } from '@/lib/site-load'
 import { planUsage } from '@/lib/plan-usage'
 import { sectionsFor } from '@/lib/sections'
@@ -58,6 +59,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [filter, setFilter] = useState<string>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { addRef, markDeleted, finalFocus } = useFocusAfterDelete()
   const [editing, setEditing] = useState<Product | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saved, setSaved] = useState(false)
@@ -90,8 +92,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
   const categories = ['all', ...Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[]))]
   const filtered = filter === 'all' ? items : items.filter((i) => i.category === filter)
-  // Solo con la lista leída: un «0 de 20» mientras carga sería falso.
-  const usage = products.status === 'ready' ? planUsage(config?.plan, template, items.filter((i) => i.active === true).length) : null
+  const usage = planUsage(config?.plan, template, items.filter((i) => i.active === true).length)
 
   function openNew() {
     setEditing(null)
@@ -164,6 +165,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       const { error } = await deleteProduct(id)
       if (error) { toast.error('Error al eliminar.'); return }
       toast.success(`${Noun} eliminado`)
+      markDeleted()
       setConfirmId(null)
       load()
     })
@@ -175,6 +177,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     load()
   }
 
+  if (products.status !== 'ready') return <LoadStatus error={products.status === 'error' ? { what: `tus ${noun}s`, onRetry: retryLoad } : undefined} />
+
   return (
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
@@ -182,7 +186,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
           <h1 className="text-xl font-semibold text-foreground">{sectionLabel('catalogo', template)}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
-        <Button onClick={openNew} size="sm" className="gap-1.5">
+        <Button ref={addRef} onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
         </Button>
       </div>
@@ -268,18 +272,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </div>
       )}
 
-      {products.status === 'loading' ? (
-        <p role="status" className="text-sm text-muted-foreground">Cargando…</p>
-      ) : products.status === 'error' ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>No pudimos cargar tus {noun}s</AlertTitle>
-          <AlertDescription>
-            <p>Revisá tu conexión y probá de nuevo.</p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={retryLoad}>Reintentar</Button>
-          </AlertDescription>
-        </Alert>
-      ) : filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : restaurant ? 'El menú está vacío. ¡Agregá el primer plato!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
         </p>
@@ -402,7 +395,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       </Dialog>
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm" finalFocus={finalFocus}>
           <DialogHeader><DialogTitle>¿Eliminar {noun}?</DialogTitle></DialogHeader>
           <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
@@ -418,7 +411,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
 // Esencial entra solo si le quedan productos activos. Se decide al abrir: desactivar el último no cierra la pantalla.
 function CatalogoAccess({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
   const shown = useCatalogShown(siteId, config?.plan)
-  if (shown === null) return <p role="status" className="text-sm text-muted-foreground">Cargando…</p>
+  if (shown === null) return <LoadStatus />
   return sectionsFor(config?.template, config?.plan, shown).includes('catalogo') ? <CatalogoEditor siteId={siteId} config={config} /> : <SectionNotUsed />
 }
 

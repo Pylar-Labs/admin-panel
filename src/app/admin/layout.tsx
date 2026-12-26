@@ -66,7 +66,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         )}
         {/* La clave reinicia la sección al cambiar de cliente: no queda nada del anterior en pantalla. */}
-        <main key={siteId ?? 'sin-cliente'} className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main key={siteId ?? 'sin-cliente'} tabIndex={-1} className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           {blocked ? (
             <div className="mx-auto max-w-md rounded-lg border border-border bg-card p-6 text-center">
               <p className="font-medium text-foreground">Elegí un cliente para empezar</p>
