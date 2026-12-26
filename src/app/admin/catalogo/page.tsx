@@ -288,16 +288,17 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
           {filtered.map((item) => (
             <div
               key={item.id}
-              className={`relative flex gap-3 rounded-xl border p-3 transition-opacity ${
+              className={`flex flex-col justify-between gap-2 rounded-xl border p-3 transition-opacity ${
                 item.active ? 'border-border bg-card' : 'border-border bg-muted'
               }`}
             >
+              <div className="flex gap-3">
               {item.image_url ? (
                 <img src={item.image_url} alt={item.name ?? ''} className={`h-16 w-16 shrink-0 rounded-lg object-cover${item.active ? '' : ' opacity-60'}`} />
               ) : (
                 <div className="h-16 w-16 shrink-0 rounded-lg bg-muted" />
               )}
-              <div className="flex-1 min-w-0 pb-7">
+              <div className="flex-1 min-w-0">
                 <div className={`flex items-start justify-between gap-1${restaurant ? ' flex-wrap' : ''}`}>
                   <p className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-foreground`}>{item.name}</p>
                   {restaurant && item.featured && <Badge variant="outline" className="shrink-0 text-xs">Destacado</Badge>}
@@ -306,10 +307,13 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.description}</p>}
                 {item.price != null && <p className="mt-1 text-xs font-medium text-foreground">{item.price.toLocaleString('es-AR', { style: 'currency', currency: catalog.currency })}</p>}
               </div>
-              <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
+              </div>
+              <div className="flex items-center justify-between gap-2">
                 <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                <button onClick={() => openEdit(item)} aria-label={`Editar ${item.name ?? noun}`} className="text-muted-foreground hover:text-foreground"><Pencil size={14} /></button>
-                <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name ?? noun}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.name || noun}`}><Pencil /></Button>
+                  <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name || noun}`}><Trash2 /></Button>
+                </div>
               </div>
             </div>
           ))}

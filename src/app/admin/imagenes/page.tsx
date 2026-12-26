@@ -64,7 +64,7 @@ function GalleryPhoto({ image, number, onSaved, onDelete }: { image: GalleryImag
           <Button type="submit" size="sm" variant="outline" disabled={isPending} aria-label={`Guardar descripción de la foto ${number}`}>
             {isPending ? 'Guardando...' : 'Guardar descripción'}
           </Button>
-          <Button type="button" size="sm" variant="destructive" onClick={onDelete} aria-label={`Quitar foto ${number}`}>Quitar</Button>
+          <Button type="button" size="sm" variant="destructive" className="h-11" onClick={onDelete} aria-label={`Quitar foto ${number}`}>Quitar</Button>
         </div>
       </form>
     </li>
@@ -263,16 +263,19 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
           </ul>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {gallery.map((img) => (
-              <div key={img.id} className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
+            {gallery.map((img, i) => (
+              <div key={img.id} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
                 <img src={img.image_url ?? undefined} alt={img.caption ?? ''} className="h-full w-full object-cover" />
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
                   onClick={() => setConfirmId(img.id)}
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-card text-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                  aria-label="Eliminar"
+                  className="absolute right-1.5 top-1.5 size-11"
+                  aria-label={`Eliminar foto ${i + 1}${img.caption ? `: ${img.caption}` : ''}`}
                 >
-                  <X size={12} />
-                </button>
+                  <X />
+                </Button>
               </div>
             ))}
           </div>
