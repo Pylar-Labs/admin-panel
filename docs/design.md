@@ -186,7 +186,7 @@ WCAG 2.2 AA. Texto 4,5:1, bordes de control 3:1, objetivos de 24×24 como mínim
 - No: decir «publicada» cuando hay cambios guardados que no se ven.
 
 ## Qué existe y qué falta
-Según el código leído el 2026-12-22; el panel con sesión no se vio en navegador.
+**Actualización 2026-12-25:** lo de la columna «Falta» está implementado y visto en navegador (`odd/tasks/mejora-diseno-panel.md`). Queda distinto de este documento: radio base 12 px en vez de 10, y la sección activa del menú usa `primary` en vez de `accent`. La tabla es la foto del 2026-12-22, antes de empezar.
 
 | Pieza | Hoy | Falta |
 |---|---|---|
