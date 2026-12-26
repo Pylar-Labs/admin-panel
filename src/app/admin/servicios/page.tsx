@@ -145,12 +145,15 @@ function ServiciosEditor({ template }: { template: SiteTemplate }) {
                   )}
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label={`${item.title || 'servicio'}: en la web`} />
+                    En la web
+                  </label>
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.title || 'servicio'}`}>
+                    <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.title || 'servicio'}`}>
                       <Pencil />
                     </Button>
-                    <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.title || 'servicio'}`}>
+                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.title || 'servicio'}`}>
                       <Trash2 />
                     </Button>
                   </div>

@@ -204,10 +204,10 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="cat-currency">Moneda</Label>
-                <NativeSelect id="cat-currency" value={catalog.currency} onChange={(e) => setCatalog((c) => ({ ...c, currency: e.target.value }))}>
+                <NativeSelect id="cat-currency" aria-describedby={NO_DECIMALS.includes(catalog.currency) ? 'cat-currency-help' : undefined} value={catalog.currency} onChange={(e) => setCatalog((c) => ({ ...c, currency: e.target.value }))}>
                   {CONTRACT.currencies.map((code) => <option key={code} value={code}>{code}</option>)}
                 </NativeSelect>
-                {NO_DECIMALS.includes(catalog.currency) && <p className="text-xs text-muted-foreground">En {catalog.currency} los precios van sin decimales.</p>}
+                {NO_DECIMALS.includes(catalog.currency) && <p id="cat-currency-help" className="text-xs text-muted-foreground">En {catalog.currency} los precios van sin decimales.</p>}
               </div>
               {restaurant && (
                 <div className="space-y-2">
@@ -222,7 +222,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <LimitedField id="cat-cta" value={catalog.product_cta_label} onChange={(v) => setCatalog((c) => ({ ...c, product_cta_label: v }))} limit={limits.cta} placeholder={restaurant ? BUTTON_MODES.find((m) => m.value === catalog.menu_button_mode)?.label : 'Consultar por WhatsApp'} />
               </div>
             </div>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex min-h-11 items-center justify-between gap-4">
               <Label htmlFor="cat-show-prices">Mostrar precios en la web</Label>
               <Switch id="cat-show-prices" checked={catalog.show_prices} onCheckedChange={(v) => setCatalog((c) => ({ ...c, show_prices: v }))} />
             </div>
@@ -258,7 +258,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             <button
               key={cat}
               onClick={() => setFilter(cat)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              className={`min-h-11 min-w-11 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 filter === cat ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:bg-border hover:text-foreground'
               }`}
             >
@@ -309,10 +309,13 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               </div>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label={`${item.name || noun}: en la web`} />
+                  En la web
+                </label>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.name || noun}`}><Pencil /></Button>
-                  <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name || noun}`}><Trash2 /></Button>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => openEdit(item)} aria-label={`Editar ${item.name || noun}`}><Pencil /></Button>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name || noun}`}><Trash2 /></Button>
                 </div>
               </div>
             </div>
@@ -341,8 +344,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             {restaurant && (
               <div className="space-y-2">
                 <Label htmlFor="prod-alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
-                <LimitedField id="prod-alt" value={form.image_alt} onChange={(v) => setForm((f) => ({ ...f, image_alt: v }))} limit={R.limits['menu.categories[].dishes[].image.alt']} placeholder={RESTAURANT_EXAMPLES.dishAlt} />
-                {form.image_url && !form.image_alt.trim() && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+                <LimitedField id="prod-alt" value={form.image_alt} onChange={(v) => setForm((f) => ({ ...f, image_alt: v }))} limit={R.limits['menu.categories[].dishes[].image.alt']} placeholder={RESTAURANT_EXAMPLES.dishAlt} invalid={!!form.image_url && !form.image_alt.trim()} describedBy={form.image_url && !form.image_alt.trim() ? 'prod-alt-error' : undefined} />
+                {form.image_url && !form.image_alt.trim() && <p id="prod-alt-error" role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
               </div>
             )}
             <div className="space-y-2">
@@ -360,10 +363,10 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               </div>
               <div className="space-y-2">
                 <Label htmlFor="prod-cat">Categoría{restaurant && ' (obligatoria para publicar)'}</Label>
-                <LimitedField id="prod-cat" list={restaurant ? 'used-categories' : undefined} value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={limits.category} placeholder={examples.category} />
+                <LimitedField id="prod-cat" list={restaurant ? 'used-categories' : undefined} value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={limits.category} placeholder={examples.category} invalid={(restaurant && !form.category.trim()) || (!restaurant && catalog.group_by_category && !form.category)} describedBy={(restaurant && !form.category.trim()) || (!restaurant && catalog.group_by_category && !form.category) ? 'prod-cat-error' : undefined} />
                 {restaurant && <datalist id="used-categories">{usedCategories(items).map((c) => <option key={c} value={c} />)}</datalist>}
-                {restaurant && !form.category.trim() && <p className="text-xs text-destructive">Falta la categoría: se guarda igual, pero hace falta para publicar.</p>}
-                {!restaurant && catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
+                {restaurant && !form.category.trim() && <p id="prod-cat-error" className="text-xs text-destructive">Falta la categoría: se guarda igual, pero hace falta para publicar.</p>}
+                {!restaurant && catalog.group_by_category && !form.category && <p id="prod-cat-error" className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
               </div>
             </div>
             {restaurant && (
@@ -381,8 +384,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             {portfolio && (
               <div className="space-y-2">
                 <Label htmlFor="prod-link">Enlace del proyecto (opcional)</Label>
-                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://..." />
-                {needsFullUrl(form.link) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://..." invalid={needsFullUrl(form.link)} describedBy={needsFullUrl(form.link) ? 'prod-link-error' : undefined} />
+                {needsFullUrl(form.link) && <p id="prod-link-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
               </div>
             )}
             <div className="space-y-2">

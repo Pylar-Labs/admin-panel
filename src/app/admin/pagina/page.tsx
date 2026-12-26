@@ -75,8 +75,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="page-slug">Dirección de la página</Label>
-              <LimitedField id="page-slug" value={slug} onChange={setSlug} limit={R.limits['page.slug']} placeholder={RESTAURANT_EXAMPLES.pageSlug} />
-              <p className="text-xs text-muted-foreground">Es el final de la dirección, como tuweb.com/eventos. Usá minúsculas, números y guiones, sin espacios ni acentos. No puede ser «menu», «404» ni «index».</p>
+              <LimitedField id="page-slug" value={slug} onChange={setSlug} limit={R.limits['page.slug']} placeholder={RESTAURANT_EXAMPLES.pageSlug} describedBy="page-slug-help" />
+              <p id="page-slug-help" className="text-xs text-muted-foreground">Es el final de la dirección, como tuweb.com/eventos. Usá minúsculas, números y guiones, sin espacios ni acentos. No puede ser «menu», «404» ni «index».</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="page-title">Título</Label>
@@ -107,8 +107,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
               <ImageUpload bucket="images" path={`${siteId}/page`} currentUrl={block.image_url || null} onUpload={(url) => update(block.key, { image_url: url })} label={`Foto del bloque ${i + 1} (opcional)`} onBusy={setUploads} />
               <div className="space-y-2">
                 <Label htmlFor={`${block.key}-alt`}>Texto alternativo de la foto (obligatorio si hay foto)</Label>
-                <LimitedField id={`${block.key}-alt`} value={block.image_alt} onChange={(v) => update(block.key, { image_alt: v })} limit={R.limits['page.blocks[].image.alt']} />
-                {block.image_url && !block.image_alt.trim() && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+                <LimitedField id={`${block.key}-alt`} value={block.image_alt} onChange={(v) => update(block.key, { image_alt: v })} limit={R.limits['page.blocks[].image.alt']} invalid={!!block.image_url && !block.image_alt.trim()} describedBy={block.image_url && !block.image_alt.trim() ? `${block.key}-alt-error` : undefined} />
+                {block.image_url && !block.image_alt.trim() && <p id={`${block.key}-alt-error`} role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
               </div>
             </CardContent>
           </Card>

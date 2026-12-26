@@ -14,11 +14,14 @@ type Props = {
   rows?: number
   required?: boolean
   list?: string // id de un `datalist` con sugerencias (solo en una línea)
+  'aria-label'?: string // cuando no hay etiqueta visible
+  describedBy?: string // id de la ayuda o el error que se muestra fuera del campo
+  invalid?: boolean // error que decide quien usa el campo
 }
 
 // Campo con contador del límite del contrato (RF-6). Avisa pero nunca impide escribir ni guardar (RF-7):
 // por eso no usa `maxLength` nativo.
-export function LimitedField({ value, onChange, limit, multiline, id, placeholder, rows = 3, required, list }: Props) {
+export function LimitedField({ value, onChange, limit, multiline, id, placeholder, rows = 3, required, list, 'aria-label': ariaLabel, describedBy, invalid: externalInvalid }: Props) {
   const autoId = useId()
   const fieldId = id ?? autoId
   const note = `${fieldId}-limit`
@@ -29,8 +32,9 @@ export function LimitedField({ value, onChange, limit, multiline, id, placeholde
     value,
     placeholder,
     required,
-    'aria-invalid': invalid || undefined,
-    'aria-describedby': note,
+    'aria-label': ariaLabel,
+    'aria-invalid': invalid || externalInvalid || undefined,
+    'aria-describedby': describedBy ? `${note} ${describedBy}` : note,
   }
   return (
     <div className="space-y-1">

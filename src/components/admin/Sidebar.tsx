@@ -81,7 +81,7 @@ function SidebarContent({ onClose, isAdmin, hasClient }: { onClose?: () => void 
           onClick={onClose}
           aria-current={pathname.startsWith(href) ? 'page' : undefined}
           className={cn(
-            'flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+            'flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
             pathname.startsWith(href)
               ? 'bg-primary text-primary-foreground shadow-sm'
               : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'

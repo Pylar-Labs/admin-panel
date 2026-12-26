@@ -64,8 +64,8 @@ export default function CuentaPage() {
           <CardTitle className="text-base">Correo electrónico</CardTitle>
         </CardHeader>
         <CardContent>
-          <Input value={email} disabled className="text-muted-foreground" />
-          <p className="mt-2 text-xs text-muted-foreground">El email no se puede cambiar desde aquí.</p>
+          <Input value={email} disabled aria-label="Correo electrónico" aria-describedby="email-help" className="text-muted-foreground" />
+          <p id="email-help" className="mt-2 text-xs text-muted-foreground">El email no se puede cambiar desde aquí.</p>
         </CardContent>
       </Card>
 
@@ -86,6 +86,7 @@ export default function CuentaPage() {
                 placeholder="Mínimo 6 caracteres"
                 autoComplete="new-password"
                 aria-invalid={validationError ? true : undefined}
+                aria-describedby={validationError ? 'password-error' : undefined}
                 disabled={isPending}
               />
             </div>
@@ -99,11 +100,12 @@ export default function CuentaPage() {
                 placeholder="Repetí la contraseña"
                 autoComplete="new-password"
                 aria-invalid={validationError ? true : undefined}
+                aria-describedby={validationError ? 'password-error' : undefined}
                 disabled={isPending}
               />
             </div>
             {validationError && (
-              <p role="alert" className="text-sm text-destructive">{validationError}</p>
+              <p id="password-error" role="alert" className="text-sm text-destructive">{validationError}</p>
             )}
             <SaveButton isPending={isPending} saved={saved} label="Actualizar contraseña" />
           </form>

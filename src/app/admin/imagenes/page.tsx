@@ -33,9 +33,9 @@ function AltField({ id, value, onChange, limit, placeholder, missing }: {
   return (
     <div className="space-y-2 pt-2">
       <Label htmlFor={id}>Texto alternativo de la foto (obligatorio si hay foto)</Label>
-      <LimitedField id={id} value={value} onChange={onChange} limit={limit} placeholder={placeholder} />
-      <p className="text-xs text-muted-foreground">Describe la foto para quien no puede verla.</p>
-      {missing && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+      <LimitedField id={id} value={value} onChange={onChange} limit={limit} placeholder={placeholder} invalid={missing} describedBy={missing ? `${id}-help ${id}-error` : `${id}-help`} />
+      <p id={`${id}-help`} className="text-xs text-muted-foreground">Describe la foto para quien no puede verla.</p>
+      {missing && <p id={`${id}-error`} role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
     </div>
   )
 }
@@ -64,7 +64,7 @@ function GalleryPhoto({ image, number, onSaved, onDelete }: { image: GalleryImag
           <Button type="submit" size="sm" variant="outline" disabled={isPending} aria-label={`Guardar descripción de la foto ${number}`}>
             {isPending ? 'Guardando...' : 'Guardar descripción'}
           </Button>
-          <Button type="button" size="sm" variant="destructive" className="h-11" onClick={onDelete} aria-label={`Quitar foto ${number}`}>Quitar</Button>
+          <Button type="button" size="sm" variant="destructive" onClick={onDelete} aria-label={`Quitar foto ${number}`}>Quitar</Button>
         </div>
       </form>
     </li>
@@ -199,8 +199,8 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
             {professional && (
               <div className="space-y-2 pt-2">
                 <Label htmlFor="hero_alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
-                <LimitedField id="hero_alt" value={heroAlt} onChange={setHeroAlt} limit={CONTRACTS.profesional.limits['hero.photo.alt']} placeholder="Ej: Retrato de Ana Pérez en su consultorio" />
-                <p className="text-xs text-muted-foreground">Describe la foto para quien no puede verla.</p>
+                <LimitedField id="hero_alt" value={heroAlt} onChange={setHeroAlt} limit={CONTRACTS.profesional.limits['hero.photo.alt']} placeholder="Ej: Retrato de Ana Pérez en su consultorio" describedBy="hero_alt-help" />
+                <p id="hero_alt-help" className="text-xs text-muted-foreground">Describe la foto para quien no puede verla.</p>
               </div>
             )}
             {restaurant && (
@@ -242,6 +242,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
             type="file"
             accept="image/*"
             multiple
+            aria-label="Subir fotos"
             className="hidden"
             onChange={(e) => e.target.files && handleGalleryUpload(e.target.files)}
           />
@@ -271,7 +272,7 @@ function ImagenesEditor({ siteId, config }: { siteId: string; config: SiteConfig
                   variant="outline"
                   size="icon"
                   onClick={() => setConfirmId(img.id)}
-                  className="absolute right-1.5 top-1.5 size-11"
+                  className="absolute right-1.5 top-1.5"
                   aria-label={`Eliminar foto ${i + 1}${img.caption ? `: ${img.caption}` : ''}`}
                 >
                   <X />

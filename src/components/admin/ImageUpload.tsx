@@ -132,12 +132,12 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
         />
         <label
           htmlFor={inputId}
-          className={cn(buttonVariants({ variant: 'outline' }), 'h-11 cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50')}
+          className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50')}
         >
           Elegir foto<span className="sr-only">: {element}</span>
         </label>
         {!uploading && currentUrl && (
-          <Button type="button" variant="destructive" className="h-11" onClick={handleClear}>
+          <Button type="button" variant="destructive" onClick={handleClear}>
             Quitar<span className="sr-only">: {element}</span>
           </Button>
         )}

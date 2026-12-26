@@ -87,22 +87,24 @@ function ButtonFields({
   const invalidAnchor = flagInvalidAnchor && !isAnchor && href.startsWith('#')
   const mode = isAnchor || invalidAnchor ? href : href === '' ? '' : URL_MODE
   return (
-    <div className="space-y-3 rounded-lg border p-3">
+    <div role="group" aria-label={title} className="space-y-3 rounded-lg border p-3">
       <p className="text-sm font-medium text-foreground">{title}</p>
       {required && !label && !href && (
-        <Button type="button" variant="outline" size="sm" onClick={() => onChange('Contactanos', '#contacto')}>
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal" onClick={() => onChange('Contactanos', '#contacto')}>
           Usar sugerencia: «Contactanos» → Contacto
         </Button>
       )}
       <div className="space-y-2">
         <Label htmlFor={`${id}-label`}>Texto del botón{required && ' (obligatorio para publicar)'}</Label>
-        <LimitedField id={`${id}-label`} value={label}onChange={(v) => onChange(v, href)} limit={labelLimit} placeholder="Ej: Contactanos" />
+        <LimitedField id={`${id}-label`} value={label} onChange={(v) => onChange(v, href)} limit={labelLimit} placeholder="Ej: Contactanos" />
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${id}-href`}>A dónde lleva{required && ' (obligatorio para publicar)'}</Label>
         <NativeSelect
           id={`${id}-href`}
           value={mode}
+          aria-invalid={invalidAnchor || undefined}
+          aria-describedby={invalidAnchor ? `${id}-href-error` : undefined}
           onChange={(e) => onChange(label, e.target.value === URL_MODE ? 'https://' : e.target.value)}
         >
           <option value="">Elegí un destino…</option>
@@ -110,12 +112,12 @@ function ButtonFields({
           {targets.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
           <option value={URL_MODE}>Otra dirección (URL)</option>
         </NativeSelect>
-        {invalidAnchor && <p className="text-xs text-destructive">Este destino no existe en tu web. Elegí otro para poder publicar.</p>}
+        {invalidAnchor && <p id={`${id}-href-error`} className="text-xs text-destructive">Este destino no existe en tu web. Elegí otro para poder publicar.</p>}
         {mode === URL_MODE && (
           <>
-            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://..." />
+            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} aria-invalid={!/^https?:\/\//i.test(href) || undefined} aria-describedby={/^https?:\/\//i.test(href) ? undefined : `${id}-url-error`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://..." />
             {!/^https?:\/\//i.test(href) && (
-              <p className="text-xs text-destructive">Tiene que empezar con http:// o https:// para poder publicarse.</p>
+              <p id={`${id}-url-error`} className="text-xs text-destructive">Tiene que empezar con http:// o https:// para poder publicarse.</p>
             )}
           </>
         )}
@@ -250,8 +252,8 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cv_url">Enlace al CV (opcional)</Label>
-                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://..." />
-                  {needsFullUrl(pf.cv_url) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://..." invalid={needsFullUrl(pf.cv_url)} describedBy={needsFullUrl(pf.cv_url) ? 'cv_url-error' : undefined} />
+                  {needsFullUrl(pf.cv_url) && <p id="cv_url-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
                 </div>
               </>
             )}
@@ -269,10 +271,10 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         <Card>
           <CardHeader><CardTitle className="text-base">Idioma de la web</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            <NativeSelect id="language" aria-label="Idioma de la web" value={fields.language} onChange={(e) => setFields((p) => ({ ...p, language: e.target.value }))}>
+            <NativeSelect id="language" aria-label="Idioma de la web" aria-describedby="language-help" value={fields.language} onChange={(e) => setFields((p) => ({ ...p, language: e.target.value }))}>
               {CONTRACT.languages.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code] ?? code}</option>)}
             </NativeSelect>
-            <p className="text-xs text-muted-foreground">Cambia los textos fijos de la web (menú, botones, pie). Lo que escribís vos no se traduce: escribilo en el idioma que elijas.</p>
+            <p id="language-help" className="text-xs text-muted-foreground">Cambia los textos fijos de la web (menú, botones, pie). Lo que escribís vos no se traduce: escribilo en el idioma que elijas.</p>
           </CardContent>
         </Card>
 
@@ -340,8 +342,8 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               {stats.map((s, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-[1fr_2fr]">
-                    <LimitedField value={s.value} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, value: v } : x)))} limit={L['about.stats[].value']} placeholder="+14" />
-                    <LimitedField value={s.label} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, label: v } : x)))} limit={L['about.stats[].label']} placeholder="años de experiencia" />
+                    <LimitedField aria-label={`Cifra ${i + 1}: número`} value={s.value} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, value: v } : x)))} limit={L['about.stats[].value']} placeholder="+14" />
+                    <LimitedField aria-label={`Cifra ${i + 1}: qué cuenta`} value={s.label} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, label: v } : x)))} limit={L['about.stats[].label']} placeholder="años de experiencia" />
                   </div>
                   <Button type="button" variant="ghost" size="icon" aria-label="Quitar cifra" onClick={() => setStats((a) => a.filter((_, j) => j !== i))}>
                     <Trash2 size={15} />
@@ -390,8 +392,8 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               </div>
               <div className="space-y-2">
                 <Label htmlFor="whatsapp">WhatsApp (solo números)</Label>
-                <Input id="whatsapp" value={fields.whatsapp} onChange={set('whatsapp')} placeholder="5493410000000" aria-invalid={whatsappBad || undefined} />
-                <p className={whatsappBad ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+                <Input id="whatsapp" value={fields.whatsapp} onChange={set('whatsapp')} placeholder="5493410000000" aria-invalid={whatsappBad || undefined} aria-describedby="whatsapp-help" />
+                <p id="whatsapp-help" className={whatsappBad ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
                   Solo dígitos con código de país, de {CONTRACT.whatsappDigits.min} a {CONTRACT.whatsappDigits.max}, sin +, espacios ni guiones.
                 </p>
               </div>
@@ -411,7 +413,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             ) : !restaurant && (
               <div className="space-y-2">
                 <Label htmlFor="map_embed_url">URL del mapa de Google Maps</Label>
-                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} />
                 <NotPublishedNotice />
               </div>
             )}
@@ -424,19 +426,19 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="address">Dirección del local</Label>
-                <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={R.limits['location.address']} placeholder={RESTAURANT_EXAMPLES.address} />
-                <p className="text-xs text-muted-foreground">Para mostrar el mapa o «Cómo llegar» hace falta la dirección.</p>
+                <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={R.limits['location.address']} placeholder={RESTAURANT_EXAMPLES.address} describedBy="address-help" />
+                <p id="address-help" className="text-xs text-muted-foreground">Para mostrar el mapa o «Cómo llegar» hace falta la dirección.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="map_embed_url">Mapa de Google Maps (opcional)</Label>
-                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
-                <p className="text-xs text-muted-foreground">En Google Maps: Compartir → Insertar un mapa, y pegá la dirección que empieza con https:// dentro de src.</p>
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} aria-describedby="map-help" />
+                <p id="map-help" className="text-xs text-muted-foreground">En Google Maps: Compartir → Insertar un mapa, y pegá la dirección que empieza con https:// dentro de src.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="directions_url">Enlace de «Cómo llegar» (opcional)</Label>
-                <Input id="directions_url" inputMode="url" value={directions} onChange={(e) => setDirections(e.target.value)} placeholder={RESTAURANT_EXAMPLES.directions} />
-                {needsFullUrl(directions) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
-                <p className="text-xs text-muted-foreground">Si lo dejás vacío, el botón busca tu dirección en Google Maps.</p>
+                <Input id="directions_url" inputMode="url" value={directions} onChange={(e) => setDirections(e.target.value)} placeholder={RESTAURANT_EXAMPLES.directions} aria-invalid={needsFullUrl(directions) || undefined} aria-describedby={needsFullUrl(directions) ? 'directions-error directions-help' : 'directions-help'} />
+                {needsFullUrl(directions) && <p id="directions-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                <p id="directions-help" className="text-xs text-muted-foreground">Si lo dejás vacío, el botón busca tu dirección en Google Maps.</p>
               </div>
             </CardContent>
           </Card>
@@ -448,9 +450,9 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               <CardHeader><CardTitle className="text-base">Turnos online</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 <Label htmlFor="calcom_url">Enlace de turnos de Cal.com (opcional)</Label>
-                <LimitedField id="calcom_url" value={pro.calcom_url} onChange={(v) => setPro((p) => ({ ...p, calcom_url: v }))} limit={P.limits['booking.calcomUrl']} placeholder="https://cal.com/tu-nombre/consulta" />
-                {needsCalcomUrl(pro.calcom_url) && <p className="text-xs text-destructive">Tiene que ser una dirección de Cal.com, como https://cal.com/tu-nombre. Se guarda igual, pero hace falta corregirla para publicar.</p>}
-                <p className="text-xs text-muted-foreground">Pegá el enlace de tu página de reservas. Si lo dejás vacío, tu web no muestra turnos.</p>
+                <LimitedField id="calcom_url" value={pro.calcom_url} onChange={(v) => setPro((p) => ({ ...p, calcom_url: v }))} limit={P.limits['booking.calcomUrl']} placeholder="https://cal.com/tu-nombre/consulta" invalid={needsCalcomUrl(pro.calcom_url)} describedBy={needsCalcomUrl(pro.calcom_url) ? 'calcom-error calcom-help' : 'calcom-help'} />
+                {needsCalcomUrl(pro.calcom_url) && <p id="calcom-error" className="text-xs text-destructive">Tiene que ser una dirección de Cal.com, como https://cal.com/tu-nombre. Se guarda igual, pero hace falta corregirla para publicar.</p>}
+                <p id="calcom-help" className="text-xs text-muted-foreground">Pegá el enlace de tu página de reservas. Si lo dejás vacío, tu web no muestra turnos.</p>
               </CardContent>
             </Card>
 
@@ -489,7 +491,6 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
                     value={hours[key]}
                     onChange={(e) => setHours((h) => ({ ...h, [key]: e.target.value }))}
                     placeholder="Ej: 9:00 a 18:00 o Cerrado"
-                    className="text-sm"
                   />
                 )}
               </div>
@@ -503,7 +504,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           <CardContent className="space-y-4">
             <p className="text-xs text-muted-foreground">Si los dejás vacíos, la web usa un título neutro y no muestra subtítulo.</p>
             {sections.map(({ key, label }) => (
-              <div key={key} className="space-y-2 rounded-lg border p-3">
+              <div key={key} role="group" aria-label={label} className="space-y-2 rounded-lg border p-3">
                 <p className="text-sm font-medium text-foreground">{label}</p>
                 <Label htmlFor={`section-${key}-title`}>Título</Label>
                 <LimitedField id={`section-${key}-title`} value={titles[key].title} onChange={(v) => setTitles((t) => ({ ...t, [key]: { ...t[key], title: v } }))} limit={L[`sections.${key}.title` as keyof typeof L]} />

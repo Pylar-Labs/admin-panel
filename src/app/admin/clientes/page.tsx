@@ -319,6 +319,7 @@ export default function ClientesPage() {
                   setConfirmMessage(null)
                 }}
                 maxLength={100}
+                aria-describedby={confirmMessage ? 'client-name-confirm' : undefined}
                 autoComplete="off"
                 disabled={isPending}
               />
@@ -348,7 +349,7 @@ export default function ClientesPage() {
               </NativeSelect>
             </div>
             {confirmMessage && (
-              <p role="alert" className="rounded-md border border-warning/40 bg-warning-surface p-3 text-sm text-warning">
+              <p id="client-name-confirm" role="alert" className="rounded-md border border-warning/40 bg-warning-surface p-3 text-sm text-warning">
                 {confirmMessage}
               </p>
             )}

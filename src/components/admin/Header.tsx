@@ -27,7 +27,7 @@ export function Header({ businessName, onMenuClick }: HeaderProps) {
       <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
           className="text-muted-foreground hover:text-foreground"
           aria-label="Cambiar tema"
