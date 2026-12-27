@@ -43,3 +43,10 @@ test('S14: una lista solo está «ready» si se leyó; un fallo es error y no bo
   const ready = { status: 'ready', data: ['a'] }
   assert.deepEqual(afterRead(ready, null), ready)
 })
+
+test('S10: galería, servicios y testimonios no convierten una lectura fallida en «vacío»', () => {
+  for (const name of ['getGallery', 'getServices', 'getTestimonials']) {
+    const body = src('lib/supabase/queries.ts').match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`))[0]
+    assert.match(body, /return unwrapRead/, name)
+  }
+})

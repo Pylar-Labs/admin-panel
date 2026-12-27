@@ -47,11 +47,11 @@ export async function getStatus(): Promise<StatusAction> {
   }
 }
 
-// Problemas de lo ya guardado respecto del contrato, filtrados por la sección que se abre (RF-12).
-export async function getSectionIssues(section: Section): Promise<IssuesAction> {
+// Problemas de lo ya guardado respecto del contrato (RF-12): todos, o los de una sección.
+export async function getSectionIssues(section?: Section): Promise<IssuesAction> {
   const auth = await requireSiteUser()
   if (!auth.ok) return auth
-  if (!SECTIONS.includes(section)) return UNAVAILABLE
+  if (section !== undefined && !SECTIONS.includes(section)) return UNAVAILABLE
   try {
     const deps = makeDeps(await createClient())
     const rows = await deps.loadRows(auth.siteId)

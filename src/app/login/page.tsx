@@ -41,7 +41,7 @@ export default function LoginPage() {
             P
           </div>
           <h1 className="text-3xl font-bold tracking-tight">Pylar Labs</h1>
-          <p className="text-primary-foreground/70 text-base leading-relaxed">
+          <p className="text-primary-foreground/90 text-base leading-relaxed">
             Panel de administración para gestionar el contenido de tu sitio web en minutos.
           </p>
         </div>
@@ -95,13 +95,13 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3">
+              <div role="alert" className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3">
                 <p className="text-sm text-destructive">{error}</p>
               </div>
             )}
 
             <Button type="submit" className="w-full h-11 font-semibold" disabled={isPending}>
-              {isPending ? 'Ingresando...' : 'Ingresar al panel'}
+              {isPending ? 'Ingresando…' : 'Ingresar al panel'}
             </Button>
           </form>
 

@@ -4,6 +4,8 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+import { DialogSaveError } from '@/components/admin/DialogSaveError'
+import { setPublication } from '@/lib/publication-store'
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
@@ -53,13 +55,13 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // Pegado abajo en móvil; centrado desde 640 px. El scroll lo pone `DialogBody`.
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:inset-x-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
       >
-        {/* El scroll va aquí dentro para que la X no se desplace con el contenido. */}
-        <div className="grid gap-4 overflow-y-auto rounded-xl p-4">{children}</div>
+        {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
@@ -67,13 +69,13 @@ function DialogContent({
               <Button
                 variant="ghost"
                 className="absolute top-2 right-2 bg-popover"
-                size="icon-sm"
+                size="icon"
               />
             }
           >
             <XIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">Cerrar</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -85,7 +87,18 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex min-h-15 shrink-0 flex-col justify-center gap-2 border-b py-3 pr-14 pl-4", className)}
+      {...props}
+    />
+  )
+}
+
+// Lo único que hace scroll: cabecera y pie quedan siempre a la vista.
+function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto break-words p-4", className)}
       {...props}
     />
   )
@@ -103,15 +116,18 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:flex-wrap sm:justify-end",
         className
       )}
+      // Volver a intentar (también con Enter, que pulsa el botón de envío) limpia el aviso.
+      onClickCapture={() => setPublication({ saveError: null })}
       {...props}
     >
+      <DialogSaveError />
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+          Cerrar
         </DialogPrimitive.Close>
       )}
     </div>
@@ -149,6 +165,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,

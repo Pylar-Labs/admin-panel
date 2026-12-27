@@ -5,7 +5,10 @@ import { toast } from 'sonner'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { sectionsFor } from '@/lib/sections'
 import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
-import { useUser } from '@/hooks/useUser'
+import { LoadStatus } from '@/components/admin/LoadStatus'
+import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
+import { dialogFocus } from '@/hooks/useGoToField'
+import { afterRead, type LoadState } from '@/lib/site-load'
 import { getTestimonials, upsertTestimonial, deleteTestimonial } from '@/lib/supabase/queries'
 import { saveErrorMessage } from '@/lib/utils'
 import { examplesFor } from '@/lib/examples'
@@ -14,8 +17,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import { CONTRACT } from '@/lib/contract/contract.generated'
@@ -26,34 +30,32 @@ import type { Testimonial } from '@/types/database'
 const EMPTY_FORM = { author_name: '', role: '', text: '', rating: 5, order: 0 }
 const L = CONTRACT.limits
 
-function TestimoniosEditor({ template }: { template: string | undefined }) {
+function TestimoniosEditor({ siteId, template }: { siteId: string; template: string | undefined }) {
   const examples = examplesFor(template)
-  const { siteId } = useUser()
-  const [items, setItems] = useState<Testimonial[]>([])
+  const [list, setList] = useState<LoadState<Testimonial[]>>({ status: 'loading' })
+  const items = list.status === 'ready' ? list.data : []
   const [dialogOpen, setDialogOpen] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { addRef, markDeleted, finalFocus } = useFocusAfterDelete()
   const [editing, setEditing] = useState<Testimonial | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  // Pedir los datos y aplicarlos van separados: el estado se guarda dentro de un .then, no dentro del efecto.
-  const fetchData = useCallback(async () => {
-    if (!siteId) return null
-    const data = await getTestimonials(siteId)
-    return { data }
-  }, [siteId])
-
-  const apply = useCallback((loaded: Awaited<ReturnType<typeof fetchData>>) => {
-    if (!loaded) return
-    setItems(loaded.data)
-  }, [])
-
-  const load = useCallback(() => fetchData().then(apply), [fetchData, apply])
+  // El estado se guarda dentro de un .then, no dentro del efecto.
+  const load = useCallback(() => getTestimonials(siteId).then(
+    (data) => setList((previous) => afterRead(previous, data)),
+    () => setList((previous) => afterRead(previous, null)),
+  ), [siteId])
 
   useEffect(() => {
-    fetchData().then(apply)
-  }, [fetchData, apply])
+    load()
+  }, [load])
+
+  function retryLoad() {
+    setList({ status: 'loading' })
+    load()
+  }
 
   function openNew() {
     setEditing(null)
@@ -74,7 +76,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
       const values = { ...form, role: form.role.trim() ? form.role : null }
       const payload = editing ? { id: editing.id, ...values } : values
       const { error } = await upsertTestimonial(siteId, payload)
-      if (error) { toast.error(saveErrorMessage(error)); return }
+      if (error) return
       toast.success(editing ? 'Testimonio actualizado' : 'Testimonio agregado')
       setDialogOpen(false)
       setSaved(true)
@@ -86,8 +88,9 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
   function handleDelete(id: string) {
     startTransition(async () => {
       const { error } = await deleteTestimonial(id)
-      if (error) { toast.error('Error al eliminar.'); return }
+      if (error) return
       toast.success('Testimonio eliminado')
+      markDeleted()
       setConfirmId(null)
       load()
     })
@@ -100,52 +103,59 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
     load()
   }
 
+  if (list.status !== 'ready') return <LoadStatus error={list.status === 'error' ? { what: 'tus testimonios', onRetry: retryLoad } : undefined} />
+
   return (
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">Testimonios</h1>
-          <p className="mt-1 text-sm text-zinc-500">Lo que dicen tus clientes.</p>
+          <h1 className="text-xl font-semibold text-foreground">Testimonios</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Lo que dicen tus clientes.</p>
         </div>
-        <Button onClick={openNew} size="sm" className="gap-1.5">
+        <Button ref={addRef} id="add-testimonios" onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
         </Button>
       </div>
 
-      <SectionIssues section="testimonios" refreshKey={saved} />
+      <SectionIssues section="testimonios" />
 
       {isOverMaxItems(items.length, CONTRACT.maxItems.testimonials) && (
         <p className="text-sm text-destructive">Máximo {CONTRACT.maxItems.testimonials} testimonios: se guardan igual, pero hay que dejar {CONTRACT.maxItems.testimonials} para publicar.</p>
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
+        <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           Todavía no hay testimonios. ¡Agregá el primero!
         </p>
       ) : (
         <div className="space-y-3">
           {items.map((item) => (
             <Card key={item.id}>
-              <CardContent className="flex items-start justify-between gap-4 py-4">
-                <div className="flex-1 min-w-0">
+              <CardContent className="space-y-3">
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="font-medium text-sm text-zinc-900 truncate">{item.author_name}</p>
+                    <h2 className="font-medium text-sm text-foreground truncate">{item.author_name}</h2>
                     <div className="flex">
                       {Array.from({ length: item.rating ?? 5 }).map((_, i) => (
-                        <Star key={i} size={12} className="fill-amber-400 text-amber-400" />
+                        <Star key={i} size={12} className="fill-warning text-warning" />
                       ))}
                     </div>
                   </div>
-                  <p className="mt-1 text-sm text-zinc-500 line-clamp-2">{item.text}</p>
+                  <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{item.text}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                  <button onClick={() => openEdit(item)} className="text-zinc-400 hover:text-zinc-700">
-                    <Pencil size={15} />
-                  </button>
-                  <button onClick={() => setConfirmId(item.id)} className="text-zinc-400 hover:text-red-600">
-                    <Trash2 size={15} />
-                  </button>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label={`${item.author_name || 'testimonio'}: en la web`} />
+                    En la web
+                  </label>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="icon" className="text-muted-foreground" id={`item-${item.id}`} onClick={() => openEdit(item)} aria-label={`Editar ${item.author_name || 'testimonio'}`}>
+                      <Pencil />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.author_name || 'testimonio'}`}>
+                      <Trash2 />
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -153,12 +163,15 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
         </div>
       )}
 
+      <SaveBar />
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" initialFocus={dialogFocus}>
           <DialogHeader>
             <DialogTitle>{editing ? 'Editar testimonio' : 'Nuevo testimonio'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 pt-2">
+          <form onSubmit={handleSave} className="flex min-h-0 flex-col">
+            <DialogBody>
             <div className="space-y-2">
               <Label htmlFor="author_name">Nombre del cliente</Label>
               <LimitedField id="author_name" value={form.author_name} onChange={(v) => setForm((f) => ({ ...f, author_name: v }))} limit={L['testimonials[].name']} placeholder="María García" required />
@@ -181,6 +194,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
                 <Input id="order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} />
               </div>
             </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
               <SaveButton isPending={isPending} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
@@ -190,11 +204,11 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
       </Dialog>
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm" finalFocus={finalFocus}>
           <DialogHeader>
             <DialogTitle>¿Eliminar testimonio?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
+          <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>
@@ -210,7 +224,7 @@ function TestimoniosEditor({ template }: { template: string | undefined }) {
 export default function TestimoniosPage() {
   return (
     <SiteConfigGate>
-      {(_, config) => (sectionsFor(config?.template ?? 'landing').includes('testimonios') ? <TestimoniosEditor template={config?.template} /> : <SectionNotUsed />)}
+      {(siteId, config) => (sectionsFor(config?.template ?? 'landing').includes('testimonios') ? <TestimoniosEditor siteId={siteId} template={config?.template} /> : <SectionNotUsed />)}
     </SiteConfigGate>
   )
 }

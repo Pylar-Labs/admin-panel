@@ -18,3 +18,6 @@ export function afterRead<T>(previous: LoadState<T>, data: T | null): LoadState<
   if (data !== null) return { status: 'ready', data }
   return previous.status === 'ready' ? previous : { status: 'error' }
 }
+
+// Error de una escritura: nunca vacío. Un 500 sin mensaje no puede pasar por guardado.
+export const writeError = (error: { message?: string } | null): string | null => (error ? error.message || 'Error al guardar' : null)

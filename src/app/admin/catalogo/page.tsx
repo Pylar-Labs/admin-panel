@@ -13,9 +13,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { isDirty } from '@/lib/save-bar'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
@@ -24,7 +26,9 @@ import { isOverMaxItems, needsFullUrl } from '@/lib/contract/limits'
 import { makeSlug } from '@/lib/slug'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { LoadStatus } from '@/components/admin/LoadStatus'
+import { useFocusAfterDelete } from '@/hooks/useFocusAfterDelete'
+import { dialogFocus } from '@/hooks/useGoToField'
 import { afterRead, type LoadState } from '@/lib/site-load'
 import { planUsage } from '@/lib/plan-usage'
 import { sectionsFor } from '@/lib/sections'
@@ -58,6 +62,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
   const [filter, setFilter] = useState<string>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const { addRef, markDeleted, finalFocus } = useFocusAfterDelete()
   const [editing, setEditing] = useState<Product | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saved, setSaved] = useState(false)
@@ -70,7 +75,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     product_cta_label: config?.product_cta_label ?? '',
     menu_button_mode: buttonMode(config?.menu_button_mode),
   }))
-  const [savedCatalog, setSavedCatalog] = useState(false)
+  const [baseline, setBaseline] = useState(catalog) // ajustes guardados
   const [isPendingCatalog, startCatalogTransition] = useTransition()
 
   // El estado se guarda dentro de un .then, no dentro del efecto.
@@ -90,8 +95,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
 
   const categories = ['all', ...Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[]))]
   const filtered = filter === 'all' ? items : items.filter((i) => i.category === filter)
-  // Solo con la lista leída: un «0 de 20» mientras carga sería falso.
-  const usage = products.status === 'ready' ? planUsage(config?.plan, template, items.filter((i) => i.active === true).length) : null
+  const usage = planUsage(config?.plan, template, items.filter((i) => i.active === true).length)
 
   function openNew() {
     setEditing(null)
@@ -133,7 +137,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         ...(editing ? {} : { slug: makeSlug(form.name, items.flatMap((i) => (i.slug ? [i.slug] : []))) }),
       }
       const { error } = await upsertProduct(siteId, payload)
-      if (error) { toast.error(saveErrorMessage(error)); return }
+      if (error) return
       toast.success(editing ? `${Noun} actualizado` : `${Noun} agregado`)
       setDialogOpen(false)
       setSaved(true)
@@ -153,17 +157,17 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         product_cta_label: catalog.product_cta_label.trim() ? catalog.product_cta_label : null,
       })
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSavedCatalog(true)
+      setBaseline(catalog)
       toast.success(`${settingsTitle} guardados`)
-      setTimeout(() => setSavedCatalog(false), 2500)
     })
   }
 
   function handleDelete(id: string) {
     startTransition(async () => {
       const { error } = await deleteProduct(id)
-      if (error) { toast.error('Error al eliminar.'); return }
+      if (error) return
       toast.success(`${Noun} eliminado`)
+      markDeleted()
       setConfirmId(null)
       load()
     })
@@ -175,14 +179,16 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
     load()
   }
 
+  if (products.status !== 'ready') return <LoadStatus error={products.status === 'error' ? { what: `tus ${noun}s`, onRetry: retryLoad } : undefined} />
+
   return (
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-zinc-900">{sectionLabel('catalogo', template)}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
+          <h1 className="text-xl font-semibold text-foreground">{sectionLabel('catalogo', template)}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{portfolio ? 'Tus proyectos con foto y enlace.' : restaurant ? 'Tus platos, por categoría.' : template === 'profesional' ?'Tus productos con foto y precio.' : 'Tus productos o servicios con foto y precio.'}</p>
         </div>
-        <Button onClick={openNew} size="sm" className="gap-1.5">
+        <Button ref={addRef} id="add-catalogo" onClick={openNew} size="sm" className="gap-1.5">
           <Plus size={15} /> Agregar
         </Button>
       </div>
@@ -194,20 +200,19 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </p>
       )}
 
-      {/* La clave cambia con cada cambio guardado (también activar, desactivar y borrar): el aviso no queda viejo. */}
-      <SectionIssues section="catalogo" refreshKey={`${saved}|${savedCatalog}|${JSON.stringify(items)}`} />
+      <SectionIssues section="catalogo" />
 
-      <form onSubmit={handleSaveCatalog}>
+      <form id="catalog-form" onSubmit={handleSaveCatalog}>
         <Card>
           <CardHeader><CardTitle className="text-base">{settingsTitle}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="cat-currency">Moneda</Label>
-                <NativeSelect id="cat-currency" value={catalog.currency} onChange={(e) => setCatalog((c) => ({ ...c, currency: e.target.value }))}>
+                <NativeSelect id="cat-currency" aria-describedby={NO_DECIMALS.includes(catalog.currency) ? 'cat-currency-help' : undefined} value={catalog.currency} onChange={(e) => setCatalog((c) => ({ ...c, currency: e.target.value }))}>
                   {CONTRACT.currencies.map((code) => <option key={code} value={code}>{code}</option>)}
                 </NativeSelect>
-                {NO_DECIMALS.includes(catalog.currency) && <p className="text-xs text-zinc-500">En {catalog.currency} los precios van sin decimales.</p>}
+                {NO_DECIMALS.includes(catalog.currency) && <p id="cat-currency-help" className="text-xs text-muted-foreground">En {catalog.currency} los precios van sin decimales.</p>}
               </div>
               {restaurant && (
                 <div className="space-y-2">
@@ -222,7 +227,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <LimitedField id="cat-cta" value={catalog.product_cta_label} onChange={(v) => setCatalog((c) => ({ ...c, product_cta_label: v }))} limit={limits.cta} placeholder={restaurant ? BUTTON_MODES.find((m) => m.value === catalog.menu_button_mode)?.label : 'Consultar por WhatsApp'} />
               </div>
             </div>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex min-h-11 items-center justify-between gap-4">
               <Label htmlFor="cat-show-prices">Mostrar precios en la web</Label>
               <Switch id="cat-show-prices" checked={catalog.show_prices} onCheckedChange={(v) => setCatalog((c) => ({ ...c, show_prices: v }))} />
             </div>
@@ -232,7 +237,6 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
                 <Switch id="cat-group" checked={catalog.group_by_category} onCheckedChange={(v) => setCatalog((c) => ({ ...c, group_by_category: v }))} />
               </div>
             )}
-            <SaveButton isPending={isPendingCatalog} saved={savedCatalog} />
           </CardContent>
         </Card>
       </form>
@@ -242,7 +246,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       )}
       {restaurant && (
         <>
-          <p className="text-sm text-zinc-500">Los platos salen por su número de orden y las categorías aparecen en el orden de su primer plato.</p>
+          <p className="text-sm text-muted-foreground">Los platos salen por su número de orden y las categorías aparecen en el orden de su primer plato.</p>
           {isOverMaxItems(usedCategories(items.filter((i) => i.active)).length, R.maxItems['menu.categories']) && (
             <p className="text-sm text-destructive">Máximo {R.maxItems['menu.categories']} categorías: se guardan igual, pero hay que dejar {R.maxItems['menu.categories']} para publicar.</p>
           )}
@@ -258,8 +262,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             <button
               key={cat}
               onClick={() => setFilter(cat)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                filter === cat ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+              className={`min-h-11 min-w-11 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                filter === cat ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:bg-border hover:text-foreground'
               }`}
             >
               {cat === 'all' ? 'Todos' : cat}
@@ -268,19 +272,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
         </div>
       )}
 
-      {products.status === 'loading' ? (
-        <p role="status" className="text-sm text-muted-foreground">Cargando…</p>
-      ) : products.status === 'error' ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>No pudimos cargar tus {noun}s</AlertTitle>
-          <AlertDescription>
-            <p>Revisá tu conexión y probá de nuevo.</p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={retryLoad}>Reintentar</Button>
-          </AlertDescription>
-        </Alert>
-      ) : filtered.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-200 py-12 text-center text-sm text-zinc-400">
+      {filtered.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           {items.length === 0 ? (portfolio ? 'Todavía no hay proyectos. ¡Agregá el primer proyecto!' : restaurant ? 'El menú está vacío. ¡Agregá el primer plato!' : 'El catálogo está vacío. ¡Agregá el primer producto!') : `No hay ${noun}s en esta categoría.`}
         </p>
       ) : (
@@ -288,41 +281,51 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
           {filtered.map((item) => (
             <div
               key={item.id}
-              className={`relative flex gap-3 rounded-xl border p-3 transition-opacity ${
-                item.active ? 'border-zinc-200 bg-white' : 'border-zinc-100 bg-zinc-50 opacity-60'
+              className={`flex flex-col justify-between gap-2 rounded-xl border p-3 transition-opacity ${
+                item.active ? 'border-border bg-card' : 'border-border bg-muted'
               }`}
             >
+              <div className="flex gap-3">
               {item.image_url ? (
-                <img src={item.image_url} alt={item.name ?? ''} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                <img src={item.image_url} alt={item.name ?? ''} className={`h-16 w-16 shrink-0 rounded-lg object-cover${item.active ? '' : ' opacity-60'}`} />
               ) : (
-                <div className="h-16 w-16 shrink-0 rounded-lg bg-zinc-100" />
+                <div className="h-16 w-16 shrink-0 rounded-lg bg-muted" />
               )}
-              <div className="flex-1 min-w-0 pb-7">
+              <div className="flex-1 min-w-0">
                 <div className={`flex items-start justify-between gap-1${restaurant ? ' flex-wrap' : ''}`}>
-                  <p className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-zinc-900`}>{item.name}</p>
+                  <h2 className={`${restaurant ? 'min-w-0 break-words' : 'truncate'} text-sm font-medium text-foreground`}>{item.name}</h2>
                   {restaurant && item.featured && <Badge variant="outline" className="shrink-0 text-xs">Destacado</Badge>}
                   {item.category && <Badge variant="secondary" className="shrink-0 text-xs">{item.category}</Badge>}
                 </div>
-                {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500">{item.description}</p>}
-                {item.price != null && <p className="mt-1 text-xs font-medium text-zinc-700">{item.price.toLocaleString('es-AR', { style: 'currency', currency: catalog.currency })}</p>}
+                {item.description && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.description}</p>}
+                {item.price != null && <p className="mt-1 text-xs font-medium text-foreground">{item.price.toLocaleString('es-AR', { style: 'currency', currency: catalog.currency })}</p>}
               </div>
-              <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
-                <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label="Activo" />
-                <button onClick={() => openEdit(item)} aria-label={`Editar ${item.name ?? noun}`} className="text-zinc-400 hover:text-zinc-700"><Pencil size={14} /></button>
-                <button onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name ?? noun}`} className="text-zinc-400 hover:text-red-600"><Trash2 size={14} /></button>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <Switch checked={item.active ?? false} onCheckedChange={() => handleToggle(item)} aria-label={`${item.name || noun}: en la web`} />
+                  En la web
+                </label>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" className="text-muted-foreground" id={`item-${item.id}`} onClick={() => openEdit(item)} aria-label={`Editar ${item.name || noun}`}><Pencil /></Button>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmId(item.id)} aria-label={`Eliminar ${item.name || noun}`}><Trash2 /></Button>
+                </div>
               </div>
             </div>
           ))}
         </div>
       )}
 
+      <SaveBar dirty={isDirty(catalog, baseline)} formId="catalog-form" saving={isPendingCatalog} onDiscard={() => setCatalog(baseline)} />
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" initialFocus={dialogFocus}>
           <DialogHeader>
             <DialogTitle>{editing ? `Editar ${noun}` : `Nuevo ${noun}`}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 pt-2">
-            <div className="space-y-2">
+          <form onSubmit={handleSave} className="flex min-h-0 flex-col">
+            <DialogBody>
+            <div id="prod-image" tabIndex={-1} className="space-y-2">
               <Label>Foto del {noun}</Label>
               <ImageUpload
                 bucket="images"
@@ -336,8 +339,8 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             {restaurant && (
               <div className="space-y-2">
                 <Label htmlFor="prod-alt">Texto alternativo de la foto (obligatorio si hay foto)</Label>
-                <LimitedField id="prod-alt" value={form.image_alt} onChange={(v) => setForm((f) => ({ ...f, image_alt: v }))} limit={R.limits['menu.categories[].dishes[].image.alt']} placeholder={RESTAURANT_EXAMPLES.dishAlt} />
-                {form.image_url && !form.image_alt.trim() && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+                <LimitedField id="prod-alt" value={form.image_alt} onChange={(v) => setForm((f) => ({ ...f, image_alt: v }))} limit={R.limits['menu.categories[].dishes[].image.alt']} placeholder={RESTAURANT_EXAMPLES.dishAlt} invalid={!!form.image_url && !form.image_alt.trim()} describedBy={form.image_url && !form.image_alt.trim() ? 'prod-alt-error' : undefined} />
+                {form.image_url && !form.image_alt.trim() && <p id="prod-alt-error" role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
               </div>
             )}
             <div className="space-y-2">
@@ -346,7 +349,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             </div>
             <div className="space-y-2">
               <Label htmlFor="prod-desc">Descripción</Label>
-              <LimitedField id="prod-desc" multiline={!restaurant} rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={limits.description} placeholder={restaurant ? RESTAURANT_EXAMPLES.dishDescription : 'Descripción breve...'} />
+              <LimitedField id="prod-desc" multiline={!restaurant} rows={2} value={form.description} onChange={(v) => setForm((f) => ({ ...f, description: v }))} limit={limits.description} placeholder={restaurant ? RESTAURANT_EXAMPLES.dishDescription : 'Descripción breve…'} />
             </div>
             <div className={restaurant ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'grid grid-cols-2 gap-4'}>
               <div className="space-y-2">
@@ -355,19 +358,19 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
               </div>
               <div className="space-y-2">
                 <Label htmlFor="prod-cat">Categoría{restaurant && ' (obligatoria para publicar)'}</Label>
-                <LimitedField id="prod-cat" list={restaurant ? 'used-categories' : undefined} value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={limits.category} placeholder={examples.category} />
+                <LimitedField id="prod-cat" list={restaurant ? 'used-categories' : undefined} value={form.category} onChange={(v) => setForm((f) => ({ ...f, category: v }))} limit={limits.category} placeholder={examples.category} invalid={(restaurant && !form.category.trim()) || (!restaurant && catalog.group_by_category && !form.category)} describedBy={(restaurant && !form.category.trim()) || (!restaurant && catalog.group_by_category && !form.category) ? 'prod-cat-error' : undefined} />
                 {restaurant && <datalist id="used-categories">{usedCategories(items).map((c) => <option key={c} value={c} />)}</datalist>}
-                {restaurant && !form.category.trim() && <p className="text-xs text-destructive">Falta la categoría: se guarda igual, pero hace falta para publicar.</p>}
-                {!restaurant && catalog.group_by_category && !form.category && <p className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
+                {restaurant && !form.category.trim() && <p id="prod-cat-error" className="text-xs text-destructive">Falta la categoría: se guarda igual, pero hace falta para publicar.</p>}
+                {!restaurant && catalog.group_by_category && !form.category && <p id="prod-cat-error" className="text-xs text-destructive">Obligatoria para publicar: {portfolio ? 'los proyectos se agrupan' : 'el catálogo agrupa'} por categoría.</p>}
               </div>
             </div>
             {restaurant && (
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-4">
-                  <Label htmlFor="prod-featured">Destacado</Label>
-                  <Switch id="prod-featured" checked={form.featured} onCheckedChange={(v) => setForm((f) => ({ ...f, featured: v }))} />
+                <div id="prod-featured" tabIndex={-1} className="flex items-center justify-between gap-4">
+                  <Label htmlFor="prod-featured-switch">Destacado</Label>
+                  <Switch id="prod-featured-switch" checked={form.featured} onCheckedChange={(v) => setForm((f) => ({ ...f, featured: v }))} />
                 </div>
-                <p className="text-xs text-zinc-500">Con el plan Negocio+, los destacados aparecen en la página de inicio. Hasta {MAX_FEATURED}.</p>
+                <p className="text-xs text-muted-foreground">Con el plan Negocio+, los destacados aparecen en la página de inicio. Hasta {MAX_FEATURED}.</p>
                 {form.featured && featuredCount(items, editing?.id, true) > MAX_FEATURED && (
                   <p role="status" className="text-xs text-destructive">Ya hay {MAX_FEATURED} destacados: se guarda igual, pero hay que dejar {MAX_FEATURED} para publicar.</p>
                 )}
@@ -376,14 +379,15 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
             {portfolio && (
               <div className="space-y-2">
                 <Label htmlFor="prod-link">Enlace del proyecto (opcional)</Label>
-                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://..." />
-                {needsFullUrl(form.link) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                <LimitedField id="prod-link" value={form.link} onChange={(v) => setForm((f) => ({ ...f, link: v }))} limit={L['products[].link' as keyof typeof L]} placeholder="https://…" invalid={needsFullUrl(form.link)} describedBy={needsFullUrl(form.link) ? 'prod-link-error' : undefined} />
+                {needsFullUrl(form.link) && <p id="prod-link-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
               </div>
             )}
             <div className="space-y-2">
               <Label htmlFor="prod-order">Orden</Label>
               <Input id="prod-order" type="number" min={0} value={form.order} onChange={(e) => setForm((f) => ({ ...f, order: Number(e.target.value) }))} className="w-24" />
             </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancelar</Button>
               <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} label={editing ? 'Guardar cambios' : 'Agregar'} />
@@ -393,9 +397,9 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
       </Dialog>
 
       <Dialog open={!!confirmId} onOpenChange={() => setConfirmId(null)}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-sm" finalFocus={finalFocus}>
           <DialogHeader><DialogTitle>¿Eliminar {noun}?</DialogTitle></DialogHeader>
-          <p className="text-sm text-zinc-500">Esta acción no se puede deshacer.</p>
+          <DialogBody><p className="text-sm text-muted-foreground">Esta acción no se puede deshacer.</p></DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmId(null)}>Cancelar</Button>
             <Button variant="destructive" disabled={isPending} onClick={() => confirmId && handleDelete(confirmId)}>Eliminar</Button>
@@ -409,7 +413,7 @@ function CatalogoEditor({ siteId, config }: { siteId: string; config: SiteConfig
 // Esencial entra solo si le quedan productos activos. Se decide al abrir: desactivar el último no cierra la pantalla.
 function CatalogoAccess({ siteId, config }: { siteId: string; config: SiteConfig | null }) {
   const shown = useCatalogShown(siteId, config?.plan)
-  if (shown === null) return <p role="status" className="text-sm text-muted-foreground">Cargando…</p>
+  if (shown === null) return <LoadStatus />
   return sectionsFor(config?.template, config?.plan, shown).includes('catalogo') ? <CatalogoEditor siteId={siteId} config={config} /> : <SectionNotUsed />
 }
 

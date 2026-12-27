@@ -61,7 +61,7 @@ function make(over = {}) {
       return { prev, row: state.row }
     },
     restore: async (_site, prev) => { log('restore'); state.row = { ...state.row, status: prev.status, locked_at: null } },
-    update: async (_site, patch) => { log('update'); state.row = { ...state.row, ...patch } },
+    update: async (_site, patch, when) => { log('update'); if (Object.entries(when ?? {}).some(([k, v]) => state.row[k] !== v)) return; state.row = { ...state.row, ...patch } },
     saveVersion: async (_site, patch) => { log('saveVersion'); if (state.failSave) throw new Error('db'); state.row = { ...state.row, ...patch } },
     getRow: async () => { log('getRow'); return state.row },
     loadRows: async () => { log('loadRows'); return state.rows },
@@ -896,5 +896,128 @@ test('S5: las columnas de restaurante no cambian lo que publican los otros tres 
     const before = buildSiteData({ ...rows, config: { ...rows.config, template } })
     const after = buildSiteData({ ...rows, config: { ...rows.config, template, ...extra }, products: [{ ...rows.products[0], image_alt: 'x', featured: true }], gallery: [{ id: 'g', image_url: 'https://x/g.png', active: true }] })
     assert.deepEqual(after, before, template)
+  }
+})
+
+// ── mejora-diseno-panel T6 (S11): lo guardado frente a lo publicado ──────────
+
+const pricedRows = () => ({ ...validRows(), products: [dish('a', 'Entradas', 1, { description: 'd', image_url: 'https://x/a.png' })] })
+const publication = async (m) => (await getPublishStatus('s', m.deps)).publication
+// Sitio publicado y confirmado por Vercel.
+async function live() {
+  const m = make({ rows: pricedRows() })
+  assert.equal((await publish(m)).status, 'saved')
+  m.state.deployment = { state: 'READY' }
+  assert.equal((await getPublishStatus('s', m.deps)).status, 'published')
+  return m
+}
+
+test('T6 S11: cambio un precio y guardo → sin publicar; datos que hoy no validan, también', async () => {
+  const m = await live()
+  m.state.rows.products[0].price = 200
+  assert.equal(await publication(m), 'pending')
+  m.state.rows.config.business_name = ''
+  assert.equal(await publication(m), 'pending')
+})
+
+test('T6 S11: publico y termina → al día, aunque la base devuelva las claves en otro orden', async () => {
+  const m = await live()
+  m.state.row.published_data = Object.fromEntries(Object.entries(m.state.row.published_data).reverse())
+  assert.equal(await publication(m), 'up_to_date')
+})
+
+test('T6 S11: vuelvo el precio al valor publicado y guardo → al día', async () => {
+  const m = await live()
+  m.state.rows.products[0].price = 200
+  await publication(m)
+  m.state.rows.products[0].price = 100
+  assert.equal(await publication(m), 'up_to_date')
+})
+
+test('T6 S11: cambio solo un horario, que no se publica → sigue al día', async () => {
+  const m = await live()
+  m.state.rows.config.hours = { lunes: '9 a 18' }
+  assert.equal(await publication(m), 'up_to_date')
+})
+
+test('T6 S11: web nunca publicada → sin publicar, con o sin fila de entrega', async () => {
+  const m = make()
+  m.state.row = { ...m.state.row, status: 'idle', published_data: null }
+  assert.equal(await publication(m), 'pending')
+  m.state.row = null
+  assert.equal(await publication(m), 'pending')
+})
+
+test('T6 S11: una entrega fallida, en curso, sin confirmar o abandonada nunca dice «Al día»', async () => {
+  const failed = make({ failCommit: true })
+  await publish(failed)
+  assert.equal(await publication(failed), 'failed')
+  failed.state.failCommit = false
+  await retryDeploy('s', 'user-1', failed.deps)
+  assert.equal(await publication(failed), 'publishing', 'reintentada: enviada, sin confirmar')
+  failed.state.rows.config.tagline = 'Otro'
+  assert.equal(await publication(failed), 'pending', 'guardado después de enviar')
+
+  const m = await live()
+  m.state.row = { ...m.state.row, status: 'publishing', locked_at: new Date(T0 - 2 * MIN).toISOString() }
+  assert.equal(await publication(m), 'publishing')
+  m.state.rows.config.tagline = 'Guardado mientras publica'
+  assert.equal(await publication(m), 'publishing')
+  m.state.rows.config.tagline = 'Lema'
+  m.state.row = { ...m.state.row, locked_at: new Date(T0 - 11 * MIN).toISOString() }
+  assert.equal(await publication(m), 'pending')
+})
+
+test('T6 S11: si no se puede leer, comparar o confirmar, la respuesta es «desconocido»', async () => {
+  const m = await live()
+  for (const loadRows of [async () => { throw new Error('db') }, async () => null, async () => ({ config: {} })]) {
+    m.deps.loadRows = loadRows
+    assert.equal(await publication(m), 'unknown')
+  }
+  const rejected = make()
+  await publish(rejected)
+  rejected.deps.vercel.latestDeployment = async () => denied()
+  assert.equal(await publication(rejected), 'unknown')
+})
+
+test('T6 S17: publicar, reintentar y consultar el estado se comportan como hoy', async () => {
+  const m = make({ failCommit: true })
+  assert.deepEqual(await publish(m), { status: 'deploy_failed', message: MSG_SAVED_NOT_LIVE })
+  m.state.failCommit = false
+  assert.deepEqual(await retryDeploy('s', 'user-1', m.deps), { status: 'saved' })
+  m.state.deployment = { state: 'READY' }
+  m.state.calls.length = 0
+  const asBefore = async () => { const s = await getPublishStatus('s', m.deps); delete s.publication; return s }
+  const first = await asBefore()
+  assert.deepEqual(first, { status: 'published', message: null, publishedAt: new Date(T0).toISOString(), canRetry: false })
+  assert.deepEqual(await asBefore(), first)
+  // Solo se suman lecturas: la única escritura y la única consulta externa son las de la confirmación.
+  assert.deepEqual(m.state.calls.filter((c) => c !== 'getRow' && c !== 'loadRows'), ['latestDeployment', 'update'])
+})
+
+// `update` que falla las primeras `n` veces (la base no responde).
+const failingUpdates = (m, n) => {
+  const { update } = m.deps
+  m.deps.update = async (...args) => { if (n-- > 0) throw new Error('db'); return update(...args) }
+}
+
+test('T6 S11: si la entrega se rompe con la versión ya guardada, queda fallida y nunca «Al día»', async () => {
+  for (const [over, failures] of [[{ failCommit: true }, 1], [{}, 2]]) {
+    const m = make(over)
+    failingUpdates(m, failures)
+    assert.equal((await publish(m)).status, 'unavailable')
+    assert.deepEqual([m.state.row.status, m.state.row.locked_at], ['deploy_failed', null])
+    assert.equal(await publication(m), 'failed')
+  }
+})
+
+test('T6 S11: confirmar no pisa la fila que otra publicación tomó entre la lectura y la escritura', async () => {
+  for (const taken of [{ status: 'publishing', locked_at: new Date(T0).toISOString() }, { last_commit_sha: 'otro' }]) {
+    const m = make()
+    await publish(m)
+    m.state.deployment = { state: 'READY' }
+    m.deps.getRow = async () => { const read = { ...m.state.row }; Object.assign(m.state.row, taken); return read }
+    await getPublishStatus('s', m.deps)
+    assert.equal(m.state.row.status, taken.status ?? 'saved')
   }
 })

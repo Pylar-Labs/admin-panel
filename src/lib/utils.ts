@@ -15,3 +15,7 @@ export function saveErrorMessage(error: string | null | undefined): string {
   return 'No se pudo guardar. Intentá de nuevo.'
 }
 
+
+// Aviso de una escritura fallida, según se estuviera guardando o eliminando.
+export const writeFailureText = (error: string, removing: boolean) =>
+  removing ? 'No se pudo eliminar. No se borró nada: intentá de nuevo.' : `${saveErrorMessage(error)} Lo que escribiste no se perdió.`

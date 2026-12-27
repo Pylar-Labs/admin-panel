@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import { upsertSiteConfig } from '@/lib/supabase/queries'
@@ -14,7 +14,10 @@ import { Switch } from '@/components/ui/switch'
 import { isOverMaxItems, isValidWhatsapp, needsFullUrl } from '@/lib/contract/limits'
 import { anchorsFor } from '@/lib/publish/locate-errors'
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
-import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { usePublication } from '@/hooks/usePublication'
+import { focusWhenReady } from '@/hooks/useGoToField'
+import { anchorFor, cardOf, isDirty } from '@/lib/save-bar'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { NativeSelect } from '@/components/admin/NativeSelect'
 import { NotPublishedNotice } from '@/components/admin/NotPublishedNotice'
@@ -23,7 +26,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
 import { SectionIssues } from '@/components/admin/SectionIssues'
 import type { TextLimit } from '@/lib/contract/limits'
 import { hoursForm, statList, textList, titlesForm } from '@/lib/restaurant'
@@ -70,8 +72,9 @@ const nullIfEmpty = (s: string) => (s.trim() ? s : null)
 
 // Texto + destino de un botón del inicio (RF-2). El destino se elige entre secciones o es una URL http(s).
 function ButtonFields({
-  title, label, href, onChange, required, labelLimit, targets, flagInvalidAnchor,
+  id, title, label, href, onChange, required, labelLimit, targets, flagInvalidAnchor,
 }: {
+  id: string
   title: string
   label: string
   href: string
@@ -81,28 +84,29 @@ function ButtonFields({
   targets: [string, string][]
   flagInvalidAnchor: boolean
 }) {
-  const id = useId()
   const isAnchor = targets.some(([v]) => v === href)
   // Un destino interno guardado que este template no tiene se muestra tal cual, marcado como no válido.
   const invalidAnchor = flagInvalidAnchor && !isAnchor && href.startsWith('#')
   const mode = isAnchor || invalidAnchor ? href : href === '' ? '' : URL_MODE
   return (
-    <div className="space-y-3 rounded-lg border p-3">
-      <p className="text-sm font-medium text-zinc-700">{title}</p>
+    <div role="group" aria-label={title} className="space-y-3 rounded-lg border p-3">
+      <p className="text-sm font-medium text-foreground">{title}</p>
       {required && !label && !href && (
-        <Button type="button" variant="outline" size="sm" onClick={() => onChange('Contactanos', '#contacto')}>
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal" onClick={() => onChange('Contactanos', '#contacto')}>
           Usar sugerencia: «Contactanos» → Contacto
         </Button>
       )}
       <div className="space-y-2">
         <Label htmlFor={`${id}-label`}>Texto del botón{required && ' (obligatorio para publicar)'}</Label>
-        <LimitedField id={`${id}-label`} value={label}onChange={(v) => onChange(v, href)} limit={labelLimit} placeholder="Ej: Contactanos" />
+        <LimitedField id={`${id}-label`} value={label} onChange={(v) => onChange(v, href)} limit={labelLimit} placeholder="Ej: Contactanos" />
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${id}-href`}>A dónde lleva{required && ' (obligatorio para publicar)'}</Label>
         <NativeSelect
           id={`${id}-href`}
           value={mode}
+          aria-invalid={invalidAnchor || undefined}
+          aria-describedby={invalidAnchor ? `${id}-href-error` : undefined}
           onChange={(e) => onChange(label, e.target.value === URL_MODE ? 'https://' : e.target.value)}
         >
           <option value="">Elegí un destino…</option>
@@ -110,12 +114,12 @@ function ButtonFields({
           {targets.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
           <option value={URL_MODE}>Otra dirección (URL)</option>
         </NativeSelect>
-        {invalidAnchor && <p className="text-xs text-destructive">Este destino no existe en tu web. Elegí otro para poder publicar.</p>}
+        {invalidAnchor && <p id={`${id}-href-error`} className="text-xs text-destructive">Este destino no existe en tu web. Elegí otro para poder publicar.</p>}
         {mode === URL_MODE && (
           <>
-            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://..." />
+            <Input aria-label={`Dirección (URL) de ${title.toLowerCase()}`} aria-invalid={!/^https?:\/\//i.test(href) || undefined} aria-describedby={/^https?:\/\//i.test(href) ? undefined : `${id}-url-error`} value={href} onChange={(e) => onChange(label, e.target.value)} placeholder="https://…" />
             {!/^https?:\/\//i.test(href) && (
-              <p className="text-xs text-destructive">Tiene que empezar con http:// o https:// para poder publicarse.</p>
+              <p id={`${id}-url-error`} className="text-xs text-destructive">Tiene que empezar con http:// o https:// para poder publicarse.</p>
             )}
           </>
         )}
@@ -141,7 +145,6 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
     : SECTIONS.filter((s) => !portfolio || s.key === 'products' || s.key === 'contact').map((s) => (portfolio && s.key === 'products' ? { ...s, label: 'Proyectos' } : s))
   const targets = anchorsFor(template)
   const [pf, setPf] = useState({ profession: config?.profession ?? '', cv_url: config?.cv_url ?? '' })
-  const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const [fields, setFields] = useState(() => ({
@@ -168,6 +171,34 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
   const [highlights, setHighlights] = useState(() => textList(config?.about_highlights))
   const [titles, setTitles] = useState(() => titlesForm(config?.section_titles, TITLE_KEYS))
   const [directions, setDirections] = useState(config?.directions_url ?? '')
+
+  const draft = { pro, pf, fields, hours, stats, highlights, titles, directions }
+  const [baseline, setBaseline] = useState(draft) // lo último guardado
+
+  function discard() {
+    setPro(baseline.pro)
+    setPf(baseline.pf)
+    setFields(baseline.fields)
+    setHours(baseline.hours)
+    setStats(baseline.stats)
+    setHighlights(baseline.highlights)
+    setTitles(baseline.titles)
+    setDirections(baseline.directions)
+  }
+
+  // Índice «En esta página»: cuántos datos faltan en cada tarjeta.
+  const cards: [string, string][] = [
+    ['s-datos', 'Datos generales'], ['s-idioma', 'Idioma de la web'], ['s-inicio', 'Inicio de la web'],
+    ['s-nosotros', professional ? 'Sobre mí' : restaurant ? 'Nosotros' : 'Quiénes somos'], ['s-contacto', 'Contacto'],
+    ...(restaurant ? [['s-ubicacion', 'Ubicación'] as [string, string]] : []),
+    ...(professional ? [['s-turnos', 'Turnos online'], ['s-paginas', 'Páginas propias']] as [string, string][] : [['s-horarios', 'Horarios de atención'] as [string, string]]),
+    ['s-titulos', 'Títulos de las secciones'],
+  ]
+  const missingCards = usePublication().issues.map((issue) => {
+    const location = issue.locations.find((l) => l.section === 'negocio')
+    const anchor = location && anchorFor(location, issue.path)
+    return anchor ? cardOf(anchor, restaurant) : null
+  })
 
   function set(key: keyof typeof fields) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -211,25 +242,25 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         hours: professional ? undefined : hours,
       })
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSaved(true)
+      setBaseline(draft)
       toast.success('Cambios guardados')
-      setTimeout(() => setSaved(false), 2500)
     })
   }
 
   const whatsappBad = fields.whatsapp !== '' && !isValidWhatsapp(fields.whatsapp, CONTRACT.whatsappDigits)
 
   return (
+    <div className="min-[1240px]:grid min-[1240px]:grid-cols-[minmax(0,42rem)_13rem] min-[1240px]:items-start min-[1240px]:gap-10">
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Mi negocio</h1>
-        <p className="mt-1 text-sm text-zinc-500">Información general que aparece en tu sitio web.</p>
+        <h1 className="text-xl font-semibold text-foreground">Mi negocio</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Información general que aparece en tu sitio web.</p>
       </div>
 
-      <SectionIssues section="negocio" refreshKey={saved} />
+      <SectionIssues section="negocio" />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card>
+      <form id="negocio-form" onSubmit={handleSubmit} className="space-y-6">
+        <Card id="s-datos" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Datos generales</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -250,8 +281,8 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cv_url">Enlace al CV (opcional)</Label>
-                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://..." />
-                  {needsFullUrl(pf.cv_url) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                  <LimitedField id="cv_url" value={pf.cv_url} onChange={(v) => setPf((p) => ({ ...p, cv_url: v }))} limit={L['cv' as keyof typeof L]} placeholder="https://…" invalid={needsFullUrl(pf.cv_url)} describedBy={needsFullUrl(pf.cv_url) ? 'cv_url-error' : undefined} />
+                  {needsFullUrl(pf.cv_url) && <p id="cv_url-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
                 </div>
               </>
             )}
@@ -266,17 +297,17 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-idioma" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Idioma de la web</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            <NativeSelect id="language" aria-label="Idioma de la web" value={fields.language} onChange={(e) => setFields((p) => ({ ...p, language: e.target.value }))}>
+            <NativeSelect id="language" aria-label="Idioma de la web" aria-describedby="language-help" value={fields.language} onChange={(e) => setFields((p) => ({ ...p, language: e.target.value }))}>
               {CONTRACT.languages.map((code) => <option key={code} value={code}>{LANGUAGE_NAMES[code] ?? code}</option>)}
             </NativeSelect>
-            <p className="text-xs text-zinc-500">Cambia los textos fijos de la web (menú, botones, pie). Lo que escribís vos no se traduce: escribilo en el idioma que elijas.</p>
+            <p id="language-help" className="text-xs text-muted-foreground">Cambia los textos fijos de la web (menú, botones, pie). Lo que escribís vos no se traduce: escribilo en el idioma que elijas.</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-inicio" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Inicio de la web</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -288,6 +319,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               <LimitedField id="hero_subtitle" multiline value={fields.hero_subtitle} onChange={setText('hero_subtitle')} limit={L['hero.subheadline']} placeholder={examples.subheadline} />
             </div>
             <ButtonFields
+              id="cta-primary"
               title="Botón principal"
               required
               labelLimit={L['hero.ctaPrimary.label']}
@@ -297,6 +329,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               onChange={(l, h) => setFields((p) => ({ ...p, hero_cta_primary_label: l, hero_cta_primary_href: h }))}
             />
             <ButtonFields
+              id="cta-secondary"
               title="Botón secundario (opcional)"
               labelLimit={L['hero.ctaPrimary.label']}
               targets={targets} flagInvalidAnchor={portfolio || professional || restaurant}
@@ -307,7 +340,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-nosotros" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">{professional ? 'Sobre mí' : restaurant ? 'Nosotros' : 'Quiénes somos'}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -321,27 +354,31 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
 
             {professional && (
               <>
+                <div id="about-education" tabIndex={-1}>
                 <CredentialList
                   legend="Formación" noun="formación" max={P.maxItems['about.education']}
                   items={pro.education} onChange={(education) => setPro((p) => ({ ...p, education }))}
                   limits={{ title: P.limits['about.education[].title'], place: P.limits['about.education[].place'], period: P.limits['about.education[].period'] }}
                 />
+                </div>
+                <div id="about-experience" tabIndex={-1}>
                 <CredentialList
                   legend="Experiencia" noun="experiencia" max={P.maxItems['about.experience']}
                   items={pro.experience} onChange={(experience) => setPro((p) => ({ ...p, experience }))}
                   limits={{ title: P.limits['about.experience[].title'], place: P.limits['about.experience[].place'], period: P.limits['about.experience[].period'] }}
                 />
+                </div>
               </>
             )}
 
             {!restaurant && (
-            <div className="space-y-2">
+            <div id="about-stats" tabIndex={-1} className="space-y-2">
               <Label>Cifras (opcional, hasta {CONTRACT.maxItems['about.stats']})</Label>
               {stats.map((s, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-[1fr_2fr]">
-                    <LimitedField value={s.value} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, value: v } : x)))} limit={L['about.stats[].value']} placeholder="+14" />
-                    <LimitedField value={s.label} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, label: v } : x)))} limit={L['about.stats[].label']} placeholder="años de experiencia" />
+                    <LimitedField aria-label={`Cifra ${i + 1}: número`} value={s.value} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, value: v } : x)))} limit={L['about.stats[].value']} placeholder="+14" />
+                    <LimitedField aria-label={`Cifra ${i + 1}: qué cuenta`} value={s.label} onChange={(v) => setStats((a) => a.map((x, j) => (j === i ? { ...x, label: v } : x)))} limit={L['about.stats[].label']} placeholder="años de experiencia" />
                   </div>
                   <Button type="button" variant="ghost" size="icon" aria-label="Quitar cifra" onClick={() => setStats((a) => a.filter((_, j) => j !== i))}>
                     <Trash2 size={15} />
@@ -357,7 +394,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
             </div>
             )}
 
-            <div className="space-y-2">
+            <div id="about-highlights" tabIndex={-1} className="space-y-2">
               <Label>Destacados (opcional, hasta {CONTRACT.maxItems['about.highlights']})</Label>
               {highlights.map((h, i) => (
                 <div key={i} className="flex items-start gap-2">
@@ -380,7 +417,7 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="s-contacto" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Contacto</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -390,8 +427,8 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               </div>
               <div className="space-y-2">
                 <Label htmlFor="whatsapp">WhatsApp (solo números)</Label>
-                <Input id="whatsapp" value={fields.whatsapp} onChange={set('whatsapp')} placeholder="5493410000000" aria-invalid={whatsappBad || undefined} />
-                <p className={whatsappBad ? 'text-xs text-destructive' : 'text-xs text-zinc-500'}>
+                <Input id="whatsapp" value={fields.whatsapp} onChange={set('whatsapp')} placeholder="5493410000000" aria-invalid={whatsappBad || undefined} aria-describedby="whatsapp-help" />
+                <p id="whatsapp-help" className={whatsappBad ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
                   Solo dígitos con código de país, de {CONTRACT.whatsappDigits.min} a {CONTRACT.whatsappDigits.max}, sin +, espacios ni guiones.
                 </p>
               </div>
@@ -407,11 +444,11 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
               </div>
             )}
             {professional ? (
-              <p className="text-xs text-zinc-500">Con la dirección, tu web muestra el mapa. Sin dirección no hay mapa.</p>
+              <p className="text-xs text-muted-foreground">Con la dirección, tu web muestra el mapa. Sin dirección no hay mapa.</p>
             ) : !restaurant && (
               <div className="space-y-2">
                 <Label htmlFor="map_embed_url">URL del mapa de Google Maps</Label>
-                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} />
                 <NotPublishedNotice />
               </div>
             )}
@@ -419,24 +456,24 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         </Card>
 
         {restaurant && (
-          <Card>
+          <Card id="s-ubicacion" tabIndex={-1}>
             <CardHeader><CardTitle className="text-base">Ubicación</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="address">Dirección del local</Label>
-                <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={R.limits['location.address']} placeholder={RESTAURANT_EXAMPLES.address} />
-                <p className="text-xs text-zinc-500">Para mostrar el mapa o «Cómo llegar» hace falta la dirección.</p>
+                <LimitedField id="address" value={fields.address} onChange={setText('address')} limit={R.limits['location.address']} placeholder={RESTAURANT_EXAMPLES.address} describedBy="address-help" />
+                <p id="address-help" className="text-xs text-muted-foreground">Para mostrar el mapa o «Cómo llegar» hace falta la dirección.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="map_embed_url">Mapa de Google Maps (opcional)</Label>
-                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} className="text-xs" />
-                <p className="text-xs text-zinc-500">En Google Maps: Compartir → Insertar un mapa, y pegá la dirección que empieza con https:// dentro de src.</p>
+                <Textarea id="map_embed_url" value={fields.map_embed_url} onChange={set('map_embed_url')} placeholder="https://www.google.com/maps/embed?pb=..." rows={2} aria-describedby="map-help" />
+                <p id="map-help" className="text-xs text-muted-foreground">En Google Maps: Compartir → Insertar un mapa, y pegá la dirección que empieza con https:// dentro de src.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="directions_url">Enlace de «Cómo llegar» (opcional)</Label>
-                <Input id="directions_url" inputMode="url" value={directions} onChange={(e) => setDirections(e.target.value)} placeholder={RESTAURANT_EXAMPLES.directions} />
-                {needsFullUrl(directions) && <p className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
-                <p className="text-xs text-zinc-500">Si lo dejás vacío, el botón busca tu dirección en Google Maps.</p>
+                <Input id="directions_url" inputMode="url" value={directions} onChange={(e) => setDirections(e.target.value)} placeholder={RESTAURANT_EXAMPLES.directions} aria-invalid={needsFullUrl(directions) || undefined} aria-describedby={needsFullUrl(directions) ? 'directions-error directions-help' : 'directions-help'} />
+                {needsFullUrl(directions) && <p id="directions-error" className="text-xs text-destructive">Pegá la dirección completa, empezando con https://. Se guarda igual, pero hace falta para publicar.</p>}
+                <p id="directions-help" className="text-xs text-muted-foreground">Si lo dejás vacío, el botón busca tu dirección en Google Maps.</p>
               </div>
             </CardContent>
           </Card>
@@ -444,20 +481,20 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
 
         {professional && (
           <>
-            <Card>
+            <Card id="s-turnos" tabIndex={-1}>
               <CardHeader><CardTitle className="text-base">Turnos online</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 <Label htmlFor="calcom_url">Enlace de turnos de Cal.com (opcional)</Label>
-                <LimitedField id="calcom_url" value={pro.calcom_url} onChange={(v) => setPro((p) => ({ ...p, calcom_url: v }))} limit={P.limits['booking.calcomUrl']} placeholder="https://cal.com/tu-nombre/consulta" />
-                {needsCalcomUrl(pro.calcom_url) && <p className="text-xs text-destructive">Tiene que ser una dirección de Cal.com, como https://cal.com/tu-nombre. Se guarda igual, pero hace falta corregirla para publicar.</p>}
-                <p className="text-xs text-zinc-500">Pegá el enlace de tu página de reservas. Si lo dejás vacío, tu web no muestra turnos.</p>
+                <LimitedField id="calcom_url" value={pro.calcom_url} onChange={(v) => setPro((p) => ({ ...p, calcom_url: v }))} limit={P.limits['booking.calcomUrl']} placeholder="https://cal.com/tu-nombre/consulta" invalid={needsCalcomUrl(pro.calcom_url)} describedBy={needsCalcomUrl(pro.calcom_url) ? 'calcom-error calcom-help' : 'calcom-help'} />
+                {needsCalcomUrl(pro.calcom_url) && <p id="calcom-error" className="text-xs text-destructive">Tiene que ser una dirección de Cal.com, como https://cal.com/tu-nombre. Se guarda igual, pero hace falta corregirla para publicar.</p>}
+                <p id="calcom-help" className="text-xs text-muted-foreground">Pegá el enlace de tu página de reservas. Si lo dejás vacío, tu web no muestra turnos.</p>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card id="s-paginas" tabIndex={-1}>
               <CardHeader><CardTitle className="text-base">Páginas propias</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <p className="text-xs text-zinc-500">Activá las secciones que quieras en una página aparte. Las demás quedan en Inicio. La página «Sobre mí» necesita título y texto.</p>
+              <CardContent id="pages" tabIndex={-1} className="space-y-3">
+                <p className="text-xs text-muted-foreground">Activá las secciones que quieras en una página aparte. Las demás quedan en Inicio. La página «Sobre mí» necesita título y texto.</p>
                 {PAGES.map(({ key, label }) => (
                   <div key={key} className="flex items-center justify-between gap-4">
                     <Label htmlFor={`page-${key}`}>{label} en página propia</Label>
@@ -470,15 +507,15 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         )}
 
         {!professional && (
-        <Card>
+        <Card id="s-horarios" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Horarios de atención</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {restaurant
-              ? <p className="text-xs text-zinc-500">Tu web muestra solo los días que completes.</p>
+              ? <p className="text-xs text-muted-foreground">Tu web muestra solo los días que completes.</p>
               : <NotPublishedNotice />}
             {DAYS.map(({ key, label }) => (
               <div key={key} className="flex items-center gap-3">
-                <Label htmlFor={`hours-${key}`} className="w-24 shrink-0 text-sm font-normal text-zinc-600">{label}</Label>
+                <Label htmlFor={`hours-${key}`} className="w-24 shrink-0 text-sm font-normal text-muted-foreground">{label}</Label>
                 {restaurant ? (
                   <div className="min-w-0 flex-1">
                     <LimitedField id={`hours-${key}`} value={hours[key]} onChange={(v) => setHours((h) => ({ ...h, [key]: v }))} limit={R.limits['schedule[].hours']} placeholder={RESTAURANT_EXAMPLES.hours} />
@@ -489,7 +526,6 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
                     value={hours[key]}
                     onChange={(e) => setHours((h) => ({ ...h, [key]: e.target.value }))}
                     placeholder="Ej: 9:00 a 18:00 o Cerrado"
-                    className="text-sm"
                   />
                 )}
               </div>
@@ -498,13 +534,13 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
         </Card>
         )}
 
-        <Card>
+        <Card id="s-titulos" tabIndex={-1}>
           <CardHeader><CardTitle className="text-base">Títulos de las secciones (opcional)</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-xs text-zinc-500">Si los dejás vacíos, la web usa un título neutro y no muestra subtítulo.</p>
+          <CardContent id="section-titles" tabIndex={-1} className="space-y-4">
+            <p className="text-xs text-muted-foreground">Si los dejás vacíos, la web usa un título neutro y no muestra subtítulo.</p>
             {sections.map(({ key, label }) => (
-              <div key={key} className="space-y-2 rounded-lg border p-3">
-                <p className="text-sm font-medium text-zinc-700">{label}</p>
+              <div key={key} role="group" aria-label={label} className="space-y-2 rounded-lg border p-3">
+                <p className="text-sm font-medium text-foreground">{label}</p>
                 <Label htmlFor={`section-${key}-title`}>Título</Label>
                 <LimitedField id={`section-${key}-title`} value={titles[key].title} onChange={(v) => setTitles((t) => ({ ...t, [key]: { ...t[key], title: v } }))} limit={L[`sections.${key}.title` as keyof typeof L]} />
                 <Label htmlFor={`section-${key}-subtitle`}>Subtítulo</Label>
@@ -514,9 +550,23 @@ function NegocioForm({ siteId, config }: { siteId: string; config: SiteConfig | 
           </CardContent>
         </Card>
 
-        <Separator />
-        <SaveButton isPending={isPending} saved={saved} />
       </form>
+
+      <SaveBar dirty={isDirty(draft, baseline)} formId="negocio-form" saving={isPending} onDiscard={discard} />
+    </div>
+
+    <nav aria-label="En esta página" className="sticky top-0 hidden min-[1240px]:block">
+      <p className="px-3 pb-1.5 text-xs font-semibold text-muted-foreground">En esta página</p>
+      {cards.map(([id, label]) => {
+        const count = missingCards.filter((card) => card === id).length
+        return (
+          <button key={id} type="button" onClick={() => focusWhenReady(id, 'start')} className="flex min-h-11 w-full items-center justify-between gap-2 border-l-2 border-border px-3 text-left text-sm text-foreground hover:border-primary">
+            {label}
+            {count > 0 && <span className="whitespace-nowrap text-xs font-semibold text-destructive">{count === 1 ? 'Falta 1' : `Faltan ${count}`}</span>}
+          </button>
+        )
+      })}
+    </nav>
     </div>
   )
 }

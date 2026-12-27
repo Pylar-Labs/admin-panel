@@ -13,7 +13,7 @@ const canon = (v: unknown): unknown =>
   Array.isArray(v) ? v.map(canon)
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, canon(x)]))
     : v
-function sameContent(a: string, b: string): boolean {
+export function sameContent(a: string, b: string): boolean {
   try {
     return JSON.stringify(canon(JSON.parse(a))) === JSON.stringify(canon(JSON.parse(b)))
   } catch {

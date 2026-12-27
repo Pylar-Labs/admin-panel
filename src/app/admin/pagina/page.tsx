@@ -13,7 +13,8 @@ import { EMPTY_BLOCK, pageColumn, pageForm, type BlockForm } from '@/lib/restaur
 import { SiteConfigGate } from '@/components/admin/SiteConfigGate'
 import { SectionNotUsed } from '@/components/admin/SectionNotUsed'
 import { SectionIssues } from '@/components/admin/SectionIssues'
-import { SaveButton } from '@/components/admin/SaveButton'
+import { SaveBar } from '@/components/admin/SaveBar'
+import { isDirty } from '@/lib/save-bar'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import { LimitedField } from '@/components/admin/LimitedField'
 import { Button } from '@/components/ui/button'
@@ -34,7 +35,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
   const [slug, setSlug] = useState(initial.slug)
   const [title, setTitle] = useState(initial.title)
   const [blocks, setBlocks] = useState<Block[]>(() => initial.blocks.map(withKey))
-  const [saved, setSaved] = useState(false)
+  const draft = { slug, title, blocks }
+  const [baseline, setBaseline] = useState(draft) // lo último guardado
   const [uploads, setUploads] = useState(0)
   const [isPending, startTransition] = useTransition()
 
@@ -54,29 +56,28 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
     startTransition(async () => {
       const { error } = await upsertSiteConfig(siteId, { extra_page: pageColumn({ slug, title, blocks }) })
       if (error) { toast.error(saveErrorMessage(error)); return }
-      setSaved(true)
+      setBaseline(draft)
       toast.success('Página guardada')
-      setTimeout(() => setSaved(false), 2500)
     })
   }
 
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-zinc-900">Página propia</h1>
-        <p className="mt-1 text-sm text-zinc-500">Una página más en tu web, con lo que quieras contar. Su título aparece en el menú de arriba.</p>
+        <h1 className="text-xl font-semibold text-foreground">Página propia</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Una página más en tu web, con lo que quieras contar. Su título aparece en el menú de arriba.</p>
       </div>
 
-      <SectionIssues section="pagina" refreshKey={saved} />
+      <SectionIssues section="pagina" />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form id="pagina-form" onSubmit={handleSubmit} className="space-y-6">
         <Card>
           <CardHeader><CardTitle className="text-base">Datos de la página</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="page-slug">Dirección de la página</Label>
-              <LimitedField id="page-slug" value={slug} onChange={setSlug} limit={R.limits['page.slug']} placeholder={RESTAURANT_EXAMPLES.pageSlug} />
-              <p className="text-xs text-zinc-500">Es el final de la dirección, como tuweb.com/eventos. Usá minúsculas, números y guiones, sin espacios ni acentos. No puede ser «menu», «404» ni «index».</p>
+              <LimitedField id="page-slug" value={slug} onChange={setSlug} limit={R.limits['page.slug']} placeholder={RESTAURANT_EXAMPLES.pageSlug} describedBy="page-slug-help" />
+              <p id="page-slug-help" className="text-xs text-muted-foreground">Es el final de la dirección, como tuweb.com/eventos. Usá minúsculas, números y guiones, sin espacios ni acentos. No puede ser «menu», «404» ni «index».</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="page-title">Título</Label>
@@ -86,7 +87,7 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
         </Card>
 
         {blocks.map((block, i) => (
-          <Card key={block.key}>
+          <Card key={block.key} id={`block-${i}`} tabIndex={-1}>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base">Bloque {i + 1}</CardTitle>
               <div className="flex gap-1">
@@ -107,8 +108,8 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
               <ImageUpload bucket="images" path={`${siteId}/page`} currentUrl={block.image_url || null} onUpload={(url) => update(block.key, { image_url: url })} label={`Foto del bloque ${i + 1} (opcional)`} onBusy={setUploads} />
               <div className="space-y-2">
                 <Label htmlFor={`${block.key}-alt`}>Texto alternativo de la foto (obligatorio si hay foto)</Label>
-                <LimitedField id={`${block.key}-alt`} value={block.image_alt} onChange={(v) => update(block.key, { image_alt: v })} limit={R.limits['page.blocks[].image.alt']} />
-                {block.image_url && !block.image_alt.trim() && <p role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
+                <LimitedField id={`${block.key}-alt`} value={block.image_alt} onChange={(v) => update(block.key, { image_alt: v })} limit={R.limits['page.blocks[].image.alt']} invalid={!!block.image_url && !block.image_alt.trim()} describedBy={block.image_url && !block.image_alt.trim() ? `${block.key}-alt-error` : undefined} />
+                {block.image_url && !block.image_alt.trim() && <p id={`${block.key}-alt-error`} role="status" className="text-xs text-destructive">A esta foto le falta la descripción: se guarda igual, pero hace falta para publicar.</p>}
               </div>
             </CardContent>
           </Card>
@@ -121,11 +122,17 @@ function PaginaForm({ siteId, config }: { siteId: string; config: SiteConfig | n
           <Button type="button" variant="outline" disabled={blocks.length >= MAX_BLOCKS} onClick={() => setBlocks((all) => [...all, withKey(EMPTY_BLOCK)])}>
             <Plus size={14} /><span className="ml-1">Agregar bloque</span>
           </Button>
-          <p className="text-xs text-zinc-500">De 1 a {MAX_BLOCKS} bloques.</p>
+          <p className="text-xs text-muted-foreground">De 1 a {MAX_BLOCKS} bloques.</p>
         </div>
-
-        <SaveButton isPending={isPending} disabled={uploads > 0} saved={saved} />
       </form>
+
+      <SaveBar
+        dirty={isDirty(draft, baseline)}
+        formId="pagina-form"
+        saving={isPending}
+        busy={uploads > 0}
+        onDiscard={() => { setSlug(baseline.slug); setTitle(baseline.title); setBlocks(baseline.blocks) }}
+      />
     </div>
   )
 }

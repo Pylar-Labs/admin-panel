@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
-import { Loader2, Upload, X } from 'lucide-react'
+import { Loader2, Upload } from 'lucide-react'
 import { cn, saveErrorMessage } from '@/lib/utils'
 import { uniquePath } from '@/lib/storage'
 import Image from 'next/image'
+import { Button, buttonVariants } from '@/components/ui/button'
 
 interface ImageUploadProps {
   bucket: string
@@ -22,6 +23,9 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
   const [uploading, setUploading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const inputId = useId()
+  // Distingue los botones cuando hay varias subidas en la misma pantalla.
+  const element = label.replace(/^Subir /, '')
   const mounted = useRef(true)
 
   // Si el formulario se cerró (diálogo, sección o sitio), su subida ya no se aplica a ningún otro.
@@ -60,6 +64,7 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (file) uploadFile(file)
   }
 
@@ -72,18 +77,20 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
 
   function handleClear() {
     onUpload('')
-    if (inputRef.current) inputRef.current.value = ''
+    if (!inputRef.current) return
+    inputRef.current.value = ''
+    inputRef.current.focus() // «Quitar» desaparece: el foco no se pierde
   }
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-zinc-700">{label}</p>
+      <p className="text-sm font-medium text-foreground">{label}</p>
 
       <div
         className={cn(
           'relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed transition-colors cursor-pointer',
           'min-h-[140px]',
-          isDragging ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200 hover:border-zinc-400',
+          isDragging ? 'border-foreground bg-muted' : 'border-input hover:border-foreground',
           uploading && 'pointer-events-none opacity-60'
         )}
         onClick={() => inputRef.current?.click()}
@@ -92,37 +99,50 @@ export function ImageUpload({ bucket, path, currentUrl, label, onUpload, onBusy 
         onDrop={handleDrop}
       >
         {uploading && (
-          <div className="flex flex-col items-center gap-2 text-zinc-400">
+          <div className="flex flex-col items-center gap-2 text-muted-foreground">
             <Loader2 size={24} className="animate-spin" />
-            <span className="text-xs">Subiendo...</span>
+            <span className="text-xs">Subiendo…</span>
           </div>
         )}
 
         {!uploading && currentUrl && (
-          <>
-            <div className="relative w-full h-36 overflow-hidden rounded-lg">
-              <Image src={currentUrl} alt={label} fill className="object-contain p-2" unoptimized />
-            </div>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); handleClear() }}
-              className="absolute top-2 right-2 rounded-full bg-white p-1 shadow hover:bg-red-50"
-              aria-label="Eliminar imagen"
-            >
-              <X size={14} className="text-zinc-500" />
-            </button>
-          </>
+          <div className="relative w-full h-36 overflow-hidden rounded-lg">
+            <Image src={currentUrl} alt={label} fill className="object-contain p-2" unoptimized />
+          </div>
         )}
 
         {!uploading && !currentUrl && (
-          <div className="flex flex-col items-center gap-2 text-zinc-400 px-4 py-6">
+          <div className="flex flex-col items-center gap-2 text-muted-foreground px-4 py-6">
             <Upload size={22} />
             <span className="text-xs text-center">Hacé clic o arrastrá una imagen aquí</span>
           </div>
         )}
       </div>
 
-      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+      <div className="relative flex flex-wrap items-center gap-2">
+        {/* `aria-disabled` y no `disabled`: deshabilitarlo en plena subida le quitaría el foco. */}
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="file"
+          accept="image/*"
+          className="peer sr-only"
+          aria-disabled={uploading || undefined}
+          onClick={(e) => { if (uploading) e.preventDefault() }}
+          onChange={handleFileChange}
+        />
+        <label
+          htmlFor={inputId}
+          className={cn(buttonVariants({ variant: 'outline' }), 'cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50')}
+        >
+          Elegir foto<span className="sr-only">: {element}</span>
+        </label>
+        {!uploading && currentUrl && (
+          <Button type="button" variant="destructive" onClick={handleClear}>
+            Quitar<span className="sr-only">: {element}</span>
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
