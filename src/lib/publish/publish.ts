@@ -42,6 +42,7 @@ export type Deps = {
   vercel: {
     latestDeployment: (projectId: string | null, opts: { sinceMs: number; sha: string | null }) => Promise<{ state: string } | null>
     trigger: (hook: string) => Promise<void>
+    productionUrl: (projectId: string) => Promise<string | null>
   }
 }
 
@@ -229,6 +230,18 @@ async function comparePublication(siteId: string, status: Status, published: Dep
   } catch (e) {
     logFailure('comparar', siteId, e)
     return 'unknown'
+  }
+}
+
+// Dirección pública de la web, solo con la entrega confirmada (antes se vería el contenido de ejemplo del template).
+export async function getPublicUrl(siteId: string, deps: Deps): Promise<string | null> {
+  try {
+    const row = await deps.getRow(siteId)
+    if (row?.status !== 'published' || !row.vercel_project_id) return null
+    return await deps.vercel.productionUrl(row.vercel_project_id)
+  } catch (e) {
+    logFailure('direccion', siteId, e)
+    return null
   }
 }
 

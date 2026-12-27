@@ -1,7 +1,7 @@
 // Spec 002 (RF-1, RF-2, RF-6 a RF-10): el flujo de publicación con base, GitHub y Vercel falsos.
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { publishSite, retryDeploy, getPublishStatus, resolveContract, sectionIssues, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
+import { publishSite, retryDeploy, getPublishStatus, getPublicUrl, resolveContract, sectionIssues, MSG_SAVED_NOT_LIVE } from '../../src/lib/publish/publish.ts'
 import { buildSiteData, tablesFor } from '../../src/lib/publish/build-site-data.ts'
 import { visibleResult, formatPublishedAt } from '../../src/lib/publish/view.ts'
 import { createGithub } from '../../src/lib/publish/github.ts'
@@ -1020,4 +1020,17 @@ test('T6 S11: confirmar no pisa la fila que otra publicación tomó entre la lec
     await getPublishStatus('s', m.deps)
     assert.equal(m.state.row.status, taken.status ?? 'saved')
   }
+})
+
+test('enlace a la web: solo con la entrega confirmada se consulta Vercel; sin publicar o si falla, null', async () => {
+  const m = make()
+  let asked = 0
+  m.deps.vercel.productionUrl = async () => { asked++; return 'https://web.example' }
+  m.state.row.status = 'saved'
+  assert.equal(await getPublicUrl('s', m.deps), null)
+  assert.equal(asked, 0)
+  m.state.row.status = 'published'
+  assert.equal(await getPublicUrl('s', m.deps), 'https://web.example')
+  m.deps.vercel.productionUrl = async () => { throw new Error('vercel') }
+  assert.equal(await getPublicUrl('s', m.deps), null)
 })

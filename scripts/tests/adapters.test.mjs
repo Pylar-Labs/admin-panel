@@ -114,3 +114,23 @@ test('Vercel: el enlace de despliegue se llama con POST; si responde mal, lanza'
   assert.equal(f.calls[0].method, 'POST')
   await assert.rejects(triggerDeploy('https://x/y', fakeFetch({ status: 500 }).fn))
 })
+
+const domains = (...names) => ({ body: { domains: names.map((name) => ({ name, verified: true })), pagination: {} } })
+const urlOf = (...names) => createVercel({ token: 't', fetch: fakeFetch(domains(...names)).fn }).productionUrl('p')
+
+test('Vercel: dirección pública → el dominio propio más corto; si no, el vercel.app; sin dominios, null', async () => {
+  assert.equal(await urlOf('web-x.vercel.app'), 'https://web-x.vercel.app')
+  assert.equal(await urlOf('web-x.vercel.app', 'www.ejemplo-largo.com'), 'https://www.ejemplo-largo.com')
+  assert.equal(await urlOf('www.ejemplo.com', 'x.vercel.app', 'ejemplo.com'), 'https://ejemplo.com')
+  assert.equal(await urlOf(), null)
+})
+
+test('Vercel: los dominios se piden con equipo y filtros de producción; un 403 da error sin el token', async () => {
+  const f = fakeFetch(domains('a.vercel.app'))
+  await createVercel({ token: 'tok', teamId: 'team_1', fetch: f.fn }).productionUrl('prj_1')
+  const url = new URL(f.calls[0].url)
+  assert.equal(url.pathname, '/v9/projects/prj_1/domains')
+  assert.deepEqual(Object.fromEntries(url.searchParams), { production: 'true', redirects: 'false', verified: 'true', limit: '100', teamId: 'team_1' })
+  const denied = createVercel({ token: 'tok-secreto', fetch: fakeFetch({ status: 403 }).fn })
+  await assert.rejects(denied.productionUrl('p'), (e) => e.message.includes('403') && !e.message.includes('tok-secreto'))
+})

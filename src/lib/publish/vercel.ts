@@ -71,7 +71,16 @@ export function createVercel({ token, teamId, fetch: f = fetch }: Opts) {
     return deployments.length > 0
   }
 
-  return { latestDeployment, getProject, createProject, createDeployHook, hasDeployment }
+  // Dirección pública: el dominio propio más corto; si no hay, el `.vercel.app`. No se deduce del nombre del proyecto.
+  async function productionUrl(projectId: string): Promise<string | null> {
+    const res = await call(`/v9/projects/${encodeURIComponent(projectId)}/domains?production=true&redirects=false&verified=true&limit=100`)
+    const { domains = [] } = await read<{ domains?: { name: string }[] }>(res, 'al consultar los dominios')
+    const names = domains.map((d) => d.name).sort((a, b) => a.length - b.length)
+    const name = names.find((n) => !n.endsWith('.vercel.app')) ?? names[0]
+    return name ? `https://${name}` : null
+  }
+
+  return { latestDeployment, getProject, createProject, createDeployHook, hasDeployment, productionUrl }
 }
 
 // El enlace de despliegue de cada sitio es un secreto: si responde mal, el mensaje no lo repite.
