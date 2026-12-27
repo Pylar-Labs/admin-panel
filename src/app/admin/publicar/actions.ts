@@ -3,12 +3,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { requireSiteUser } from '@/lib/supabase/require-site-user'
 import { makeDeps } from '@/lib/publish/server-deps'
-import { publishSite, retryDeploy, getPublishStatus, sectionIssues } from '@/lib/publish/publish'
+import { logFailure } from '@/lib/publish/log'
+import { publishSite, retryDeploy, getPublishStatus, getPublicUrl, sectionIssues } from '@/lib/publish/publish'
 import type { PublishResult, PublishStatus } from '@/lib/publish/publish'
 import type { LocatedError, Section } from '@/lib/publish/locate-errors'
 
 // Todas las acciones empiezan por requireSiteUser(): se pueden invocar por fuera de la interfaz y NINGUNA recibe el sitio
-// como parámetro (sale de la sesión). Nunca devuelven enlaces, repositorios ni tokens.
+// como parámetro (sale de la sesión). Nunca devuelven enlaces, repositorios ni tokens; la única excepción es la dirección
+// pública de la web (`getWebUrl`).
 type Failed = { ok: false; message: string }
 type PublishAction = { ok: true; result: PublishResult } | Failed
 type StatusAction = { ok: true; status: PublishStatus } | Failed
@@ -44,6 +46,18 @@ export async function getStatus(): Promise<StatusAction> {
     return { ok: true, status: await getPublishStatus(auth.siteId, makeDeps(await createClient())) }
   } catch {
     return UNAVAILABLE
+  }
+}
+
+// Aparte de getStatus, que se consulta cada pocos segundos y no lleva enlaces (S11).
+export async function getWebUrl(): Promise<string | null> {
+  const auth = await requireSiteUser()
+  if (!auth.ok) return null
+  try {
+    return await getPublicUrl(auth.siteId, makeDeps(await createClient()))
+  } catch (e) {
+    logFailure('direccion', auth.siteId, e)
+    return null
   }
 }
 

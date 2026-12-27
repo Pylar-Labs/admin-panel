@@ -1,17 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useState, useTransition } from 'react'
-import { AlertCircle, CheckCircle2, Loader2, Rocket } from 'lucide-react'
-import { publish, retry, getStatus } from './actions'
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, Rocket } from 'lucide-react'
+import { publish, retry, getStatus, getWebUrl } from './actions'
 import { useGoToField } from '@/hooks/useGoToField'
 import { setPublication } from '@/lib/publication-store'
 import { anchorFor } from '@/lib/save-bar'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import type { LocatedError } from '@/lib/publish/locate-errors'
 import type { PublishResult, PublishStatus } from '@/lib/publish/publish'
 import { formatPublishedAt, visibleResult } from '@/lib/publish/view'
+import { cn } from '@/lib/utils'
 
 const POLL_MS = 5000
 
@@ -76,6 +77,7 @@ export default function PublicarPage() {
   const [status, setStatus] = useState<PublishStatus | null>(null)
   const [result, setResult] = useState<PublishResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [webUrl, setWebUrl] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
   // Pedir el estado y aplicarlo van separados: el estado se guarda dentro de un .then, no dentro del efecto.
@@ -102,6 +104,15 @@ export default function PublicarPage() {
     const id = setInterval(refresh, POLL_MS)
     return () => clearInterval(id)
   }, [inProgress, refresh])
+
+  // Se pide al confirmarse la entrega, no en cada consulta; sin dirección no se muestra nada.
+  const published = status?.status === 'published'
+  useEffect(() => {
+    if (!published || webUrl) return
+    let active = true
+    getWebUrl().then((url) => { if (active) setWebUrl(url) }).catch(() => {})
+    return () => { active = false }
+  }, [published, webUrl])
 
   const notice = result && visibleResult(result, status?.status)
 
@@ -148,6 +159,13 @@ export default function PublicarPage() {
             </Button>
             {status?.canRetry && (
               <Button variant="outline" onClick={() => run(retry)} disabled={isPending}>Reintentar sin volver a validar</Button>
+            )}
+            {published && webUrl && (
+              <a href={webUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: 'outline' }), 'gap-2')}>
+                <ExternalLink size={15} />
+                Ver mi web
+                <span className="sr-only"> (se abre en otra pestaña)</span>
+              </a>
             )}
           </div>
           {notice && <ResultNotice result={notice} />}

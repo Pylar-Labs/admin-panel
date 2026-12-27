@@ -104,6 +104,7 @@ export function makeDeps(userClient: SupabaseClient): Deps {
     vercel: {
       latestDeployment: (projectId, opts) => vercel().latestDeployment(projectId, opts),
       trigger: (hook) => triggerDeploy(hook),
+      productionUrl: (projectId) => vercel().productionUrl(projectId),
     },
   }
 }
