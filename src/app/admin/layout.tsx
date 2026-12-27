@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Sidebar } from '@/components/admin/Sidebar'
 import { Header } from '@/components/admin/Header'
+import { LoadStatus } from '@/components/admin/LoadStatus'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useUser } from '@/hooks/useUser'
 import { useActiveSite } from '@/hooks/useActiveSite'
@@ -26,8 +27,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
+      // El mismo marco que la pantalla cargada, para que nada salte; sin menú ni cabecera porque aún no se sabe quién es.
+      <div className="flex h-dvh overflow-hidden bg-background">
+        <div className="hidden lg:flex lg:w-56 lg:flex-shrink-0 lg:flex-col lg:border-r lg:border-sidebar-border lg:bg-sidebar" />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex h-14 items-center justify-between border-b border-border bg-card px-4 gap-3" />
+          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <LoadStatus />
+          </main>
+        </div>
       </div>
     )
   }
@@ -62,7 +70,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   router.push('/admin/clientes')
                 }}
               >
-                Salir
+                Dejar de editar
               </Button>
             </span>
           </div>
