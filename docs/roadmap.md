@@ -11,10 +11,10 @@ Visión del servicio completo, brechas con Notion y diagrama: `docs/roadmap-serv
 - [x] R3 Cada cliente ve y edita solo lo suyo · origen: existente · spec 004
 - [x] R4 La agencia da de alta y borra clientes desde el panel · origen: existente · specs 005 y 006
 
-- [x] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 1, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
-- [x] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
-- [x] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · `odd/tasks/panel-multi-template.md` (parte 3, verificada el 2026-12-22 con una publicación real; en la rama, sin subir a GitHub)
-- [x] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y no puede publicar si supera sus límites · origen: persona · `odd/tasks/limites-por-plan.md` (verificada el 2026-12-23 con un bloqueo y una publicación reales; en la rama, sin subir a GitHub)
+- [x] R5 Un cliente portfolio edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 1, verificada el 2026-12-22 con una publicación real; en línea)
+- [x] R6 Un cliente profesional edita y publica su web desde el panel · origen: persona · `odd/tasks/panel-multi-template.md` (parte 2, verificada el 2026-12-22 con una publicación real; en línea)
+- [x] R7 Un cliente restaurante edita y publica su web desde el panel (menú, horarios, galería, Negocio+) · origen: persona · `odd/tasks/panel-multi-template.md` (parte 3, verificada el 2026-12-22 con una publicación real; en línea)
+- [x] R8 Cada sitio tiene su plan (Esencial, Catálogo, Negocio+) y no puede publicar si supera sus límites · origen: persona · `odd/tasks/limites-por-plan.md` (verificada el 2026-12-23 con un bloqueo y una publicación reales; en línea)
 
 ## Ahora
 - [x] R9 Las webs salen con SEO (Open Graph, Schema.org, sitemap) y con GA4 y Meta Pixel opcionales, con aviso de cookies, como promete el plan Catálogo · origen: persona · `odd/tasks/seo-y-analitica.md` · trabajo en los templates · listo cuando: una web publicada tiene las etiquetas con su dominio real, y la analítica no carga nada hasta que el visitante acepta
